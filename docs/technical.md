@@ -1,0 +1,70 @@
+# Technical notes
+
+| Path | What |
+| --- | --- |
+| `app/lib/analysis/` | listening: beat, bars, chords, single notes |
+| `app/lib/audio/` | sounds, mixing, changing the speed, and the way to the loudspeaker |
+| `app/lib/files/` | reading Guitar Pro, MusicXML and MIDI; files on phone and browser |
+| `app/lib/music/` | chords, grips, the model of a song, beats, starter songs |
+| `app/lib/ui/` | the pages; `motion.dart` holds everything that moves, and keeps still if animations are turned off on the phone |
+| `app/lib/library.dart` | everything that is kept, and taking in songs |
+| `app/android/.../SoundOut.kt`, `AudioFile.kt` | sound output and decoding on Android |
+| `app/tool/measure.dart` | measures the recognition against recordings with known solutions |
+| `.github/workflows/publish.yml` | tests, builds and publishes the website after every push to `main` |
+| `scripts/export_model.py` | turns Basic Pitch's `nmp.onnx` into `app/assets/notes.bin` |
+| `scripts/make_fixtures.py` | writes the Guitar Pro files for the tests |
+| `scripts/check_release.py` | looks for local folder names in a finished APK |
+
+`analysis`, `files`, `music` and most of `audio` are plain Dart without Flutter, so they can be measured from the command line.
+
+## Listening
+
+1. **Beat** (`beats.dart`): rises in 30 bands, tempo from self-similarity, beats after Ellis (2007). The pulse may lie between the beats, so beats and bars are then found together on a grid of half beats: changes of the harmony, bass and attacks speak for the first beat. The weights were measured with the recordings below.
+2. **Chords** (`harmony.dart`): strength of each pitch, whitened, explained by notes with overtones (after "NNLS Chroma", Mauch and Dixon 2010), one profile per beat, then the most likely sequence of 120 chords. The key decides where the third is missing.
+3. **Single notes** (`note_model.dart`): Basic Pitch written out in Dart. It calculates the same as the original (difference below 0.00002) and needs no native library. Overtones taken for notes are removed, the rest goes onto sixteenths or triplets, and `fretting.dart` finds strings and frets with little movement of the hand.
+
+### How well it works
+
+Measured on 26 December 2026 with `tool/measure.dart`:
+
+| Recordings | Beats | Bars | Chords (major or minor right) |
+| --- | --- | --- | --- |
+| 5 songs with band from [BabySlakh](https://zenodo.org/records/4603870) | 98 to 100 % | 79 to 100 % | 79 to 96 % |
+| 8 pieces of rhythm guitar from [GuitarSet](https://zenodo.org/records/3371780) | 6 of 8 right | 6 of 8 right | 50 to 93 %, a funk piece with unusual chords 8 % |
+
+One of the band songs has no usable beat in its file, so beats and bars are from the other four. Where beats are wrong, the tempo is right but lies between the beats.
+
+Single notes in 16 GuitarSet pieces: 83 % of the notes written down are right, 78 % of those played are found (pitch right, beginning within 50 ms).
+
+BabySlakh consists of synthesised instruments, and its chords were derived from the MIDI files. So these numbers are a guide, not a promise for real records. The weights were chosen with the same recordings.
+
+The recordings (CC BY 4.0) are not part of this repository. The tool explains the format it needs.
+
+## Playing
+
+Everything is calculated in blocks of 512 frames, 0.18 s ahead, on the main thread: plucked strings after Karplus and Strong, drums, and the recording, stretched with WSOLA. The loudspeaker reports what has been heard; from that the cursor follows. On Android a thread feeds an `AudioTrack`; pads have tracks of their own for short delays. In the browser it is Web Audio.
+
+## Songs
+
+- `Score` counts in quarters, repeats are written out. `Timeline` turns positions into seconds; for recordings every beat is a point of it, so the tablature follows a band that does not keep time.
+- Guitar Pro 3 to 5: compared note by note with [PyGuitarPro](https://github.com/Perlence/PyGuitarPro) on 101 files of [alphaTab](https://github.com/CoderLine/alphaTab), 100 are the same. Guitar Pro 6 to 8 and MusicXML: the same songs give the same notes in all formats. Jumps such as "D.S. al Coda" are not followed.
+- Original files are kept unchanged in the app's folder. For recordings, what was heard lies next to them as JSON and can be corrected.
+- The app contains no lyrics and no protected songs. Users paste lyrics themselves; an MP3 may bring its own (ID3 `USLT`).
+
+## App
+
+- No permission is needed: files come through the system's file dialog or by sharing.
+- Browser: `flutter build web --no-web-resources-cdn`, then serve `app/build/web`. The Content Security Policy in `web/index.html` allows nothing from elsewhere.
+- Pictures of all pages: `PICTURES=<folder> flutter test test/app_test.dart`
+- The version is in `pubspec.yaml`, `settings_page.dart` and the README; a test compares them.
+
+## Making a release
+
+Flutter writes the folder it builds in into the app. So a release is built from a fresh copy in a neutral folder:
+
+1. Raise the version, run the tests, commit.
+2. `git clone <this folder> C:/src/JamBox`, there in `app`: `flutter build apk --release`
+3. `python scripts/check_release.py <app-release.apk>` must find no folders. It also prints the checksum.
+4. Name the file `JamBox-<version>.apk`, upload it as a draft release, push, then publish the draft.
+
+The release key lives outside the repository, in `keys/jambox` in the home folder. Without it, a release build is signed with the debug key.

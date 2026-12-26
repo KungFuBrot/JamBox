@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The plectrum with steps of JamMark in lib/ui/look.dart, inside the safe zone of adaptive icons -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <group android:translateX="18" android:translateY="18" android:scaleX="2.25" android:scaleY="2.25">
+        <path android:pathData="M16 27.2C10.6 22.4 5.6 15 5.6 10.6C5.6 6.9 10.9 5.4 16 5.4C21.1 5.4 26.4 6.9 26.4 10.6C26.4 15 21.4 22.4 16 27.2ZM9.8 9.3H11.8A1.0 1.0 0 0 1 12.8 10.3V12.3A1.0 1.0 0 0 1 11.8 13.3H9.8A1.0 1.0 0 0 1 8.8 12.3V10.3A1.0 1.0 0 0 1 9.8 9.3ZM15.0 9.3H17.0A1.0 1.0 0 0 1 18.0 10.3V12.3A1.0 1.0 0 0 1 17.0 13.3H15.0A1.0 1.0 0 0 1 14 12.3V10.3A1.0 1.0 0 0 1 15.0 9.3ZM20.2 9.3H22.2A1.0 1.0 0 0 1 23.2 10.3V12.3A1.0 1.0 0 0 1 22.2 13.3H20.2A1.0 1.0 0 0 1 19.2 12.3V10.3A1.0 1.0 0 0 1 20.2 9.3Z" android:fillType="evenOdd" android:fillColor="#FFFFFF" />
+    </group>
+</vector>
