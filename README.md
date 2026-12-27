@@ -33,7 +33,7 @@
 cd app && flutter test && flutter build apk
 ```
 
-How it works, how well it recognises, and releases: [docs/technical.md](docs/technical.md)
+What it is meant to be: [docs/SPEC.md](docs/SPEC.md). How it works, how well it recognises, and releases: [docs/technical.md](docs/technical.md)
 
 ## Sources
 
