@@ -16,6 +16,7 @@ abstract final class Palette {
   static const tint = Color(0x26FF9D42);
   static const grid = Color(0xFF262B36);
   static const contra = Color(0xFFFF6B5E);
+  static const bass = Color(0xFFB79CFF);
 
   /// The four beats of a bar, as on the drum computers of the eighties.
   static const beats = [Color(0xFFF4604F), Color(0xFFFF9D42), Color(0xFFF7D154), Color(0xFFEEF0F6)];
@@ -195,7 +196,12 @@ class Pill extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               if (icon != null) ...[Icon(icon, size: 18, color: selected ? Palette.background : color), const SizedBox(width: 7)],
-              Text(text, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: selected ? Palette.background : Palette.text)),
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(text, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: selected ? Palette.background : Palette.text)),
+                ),
+              ),
             ],
           ),
         ),

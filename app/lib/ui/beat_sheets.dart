@@ -10,6 +10,7 @@ import '../audio/drums.dart';
 import '../audio/wav.dart';
 import '../library.dart';
 import '../music/beat.dart';
+import '../music/grooves.dart';
 import 'look.dart';
 import 'texts.dart';
 
@@ -19,6 +20,7 @@ void _open(Library library, Beat beat) {
   library.change(() {
     library.beats
       ..beat = beat.copy()
+      ..wholeChain = beat.chain.length > 1
       ..pattern = 0;
   });
   if (playing) library.beats.play();
@@ -63,24 +65,26 @@ Future<void> showBeats(BuildContext context, Library library) => showSheet(
                 ),
               const SizedBox(height: 14),
             ],
-            Text(t('Zum Loslegen', 'To get going'), style: labelText),
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final g in grooves)
-                  Pill(
-                    '${g.name}  ${g.bpm}',
-                    selected: library.beat.name == g.name,
-                    onTap: () {
-                      _open(library, g);
-                      if (!library.beats.playing) library.beats.play();
-                    },
-                  ),
-              ],
-            ),
-            const SizedBox(height: 18),
+            for (final (title, beats) in [(t('Von Schlagzeugern gespielt', 'Played by drummers'), played), (t('Für Drumcomputer', 'For drum machines'), programmed)]) ...[
+              Text(title, style: labelText),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final g in beats)
+                    Pill(
+                      '${g.name}  ${g.bpm}',
+                      selected: library.beat.name == g.name,
+                      onTap: () {
+                        _open(library, g);
+                        if (!library.beats.playing) library.beats.play();
+                      },
+                    ),
+                ],
+              ),
+              const SizedBox(height: 18),
+            ],
             OutlinedButton.icon(
               onPressed: () {
                 _open(library, Beat(bpm: library.beat.bpm, kit: library.beat.kit));

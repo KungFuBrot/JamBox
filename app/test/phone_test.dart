@@ -8,6 +8,8 @@ import 'package:jambox/audio/player.dart';
 import 'package:jambox/audio/speaker_phone.dart';
 import 'package:jambox/music/beat.dart';
 
+import 'kits.dart';
+
 /// Behaves like SoundOut.kt: plays what it is given in real time, and begins a little late.
 class _Phone {
   final _clock = Stopwatch();
@@ -46,6 +48,7 @@ void main() {
   test('sound goes on without gaps, and the display follows it', () async {
     final phone = _Phone();
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('jambox/sound'), phone.answer);
+    openKits();
     final player = BeatPlayer(Stage(DeviceSpeaker()))..beat = grooves.first.copy();
     final steps = <int>{};
     player.now.addListener(() {

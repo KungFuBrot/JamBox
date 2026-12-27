@@ -83,7 +83,7 @@ class DeviceSpeaker extends Speaker {
   }
 
   @override
-  void prepare(int id, Float32List sound) => _shots[id] = _buffer([sound]);
+  void prepare(int id, Float32List left, [Float32List? right]) => _shots[id] = _buffer([left, ?right]);
 
   @override
   void fire(int id, double volume) {

@@ -7,6 +7,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jambox/analysis/recording.dart';
+import 'package:jambox/audio/bass.dart';
 import 'package:jambox/audio/drums.dart';
 import 'package:jambox/audio/speaker.dart';
 import 'package:jambox/files/device.dart';
@@ -14,6 +15,7 @@ import 'package:jambox/library.dart';
 import 'package:jambox/main.dart';
 import 'package:jambox/music/beat.dart';
 import 'package:jambox/music/chords.dart';
+import 'package:jambox/ui/bass_view.dart';
 import 'package:jambox/ui/beat_page.dart';
 import 'package:jambox/ui/look.dart';
 import 'package:jambox/ui/song_page.dart';
@@ -63,6 +65,7 @@ Future<_App> _start(WidgetTester tester, {Size size = const Size(412, 880), Lang
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
   final speaker = SilentSpeaker(), own = device ?? MemoryDevice(), library = Library(device: own, speaker: speaker, deviceLang: () => lang);
   await tester.runAsync(library.open);
+  await library.openKits((asset) async => File(asset).readAsBytesSync());
   addTearDown(library.stage.silence);
   await tester.pumpWidget(RepaintBoundary(key: const ValueKey('all'), child: JamBoxApp(library: library)));
   await tester.pump();
@@ -95,7 +98,7 @@ void main() {
 
   testWidgets('drum computer: set steps, change tempo and pattern, play', (tester) async {
     final app = await _start(tester), beat = app.library.beat;
-    expect(find.text('Rock'), findsOneWidget);
+    expect(find.text('Rock'), findsNWidgets(2), reason: 'the beat and the kit');
     await _picture(tester, '1-beats');
 
     // The first key of the chosen drum is on; a tap turns it off and on again.
@@ -112,7 +115,7 @@ void main() {
 
     await tester.tap(find.byTooltip('Schneller'));
     await tester.pump();
-    expect(beat.bpm, 113);
+    expect(beat.bpm, 121);
     await tester.tap(find.text('B').first);
     await tester.pump();
     expect(app.library.beats.pattern, 1);
@@ -125,7 +128,7 @@ void main() {
     await tester.pump();
     expect(app.speaker.running, isFalse);
     await _wait(tester);
-    expect(jsonDecode(utf8.decode(app.device.files['library.json']!))['beat']['bpm'], 113);
+    expect(jsonDecode(utf8.decode(app.device.files['library.json']!))['beat']['bpm'], 121);
   });
 
   /// Lets the sound be heard as time passes.
@@ -194,6 +197,45 @@ void main() {
     await tester.tap(find.widgetWithText(DrumPad, 'Snare'));
     expect(app.speaker.fired, [Drum.snare.index]);
     await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('bass: set notes, accents and slides, and turn the knobs', (tester) async {
+    final app = await _start(tester);
+    await tester.tap(find.text('Bass'));
+    await _wait(tester);
+    final grid = find.byType(BassGrid), area = tester.getRect(grid), steps = app.library.beat.patterns[0].bass;
+    // The third step in the row of the lowest note, and the switches below.
+    final x = area.left + 62 + (area.width - 62) / 16 * 2.5;
+    await tester.tapAt(Offset(x, area.top + 12.5 * 22));
+    await tester.pump();
+    expect(steps[2], const BassStep(0));
+    expect(app.speaker.fired.last, 101);
+    await tester.tapAt(Offset(x, area.top + 13 * 22 + 8 + 14));
+    await tester.tapAt(Offset(x, area.top + 13 * 22 + 8 + 42));
+    await tester.pump();
+    expect(steps[2], const BassStep(0, true, true));
+    await tester.tapAt(Offset(x, area.top + 12.5 * 22));
+    await tester.pump();
+    expect(steps[2], BassStep.none);
+
+    await tester.dragUntilVisible(find.text('Sub'), find.byType(ListView).first, const Offset(0, -60));
+    await tester.tap(find.text('Sub'));
+    await tester.pump();
+    expect(app.library.beat.bass.sound, BassSound.sub);
+    await _wait(tester);
+    expect(jsonDecode(utf8.decode(app.device.files['library.json']!))['beat']['bass']['sound'], 'sub');
+
+    app.library.change(() {
+      app.library.beats
+        ..beat = programmed.firstWhere((b) => b.name == 'Acid').copy()
+        ..pattern = 0;
+    });
+    await tester.drag(find.byType(ListView).first, const Offset(0, 900));
+    await _wait(tester);
+    await _picture(tester, '2c-bass');
+    await tester.drag(find.byType(ListView).first, const Offset(0, -900));
+    await _wait(tester);
+    await _picture(tester, '2d-bass-knobs');
   });
 
   testWidgets('beats can be saved and chosen', (tester) async {
@@ -376,6 +418,11 @@ void main() {
       final app = await _start(tester, size: size, text: text, lang: name == 'tablet' ? Lang.en : Lang.de);
       final english = name == 'tablet';
       await _picture(tester, 'x-$name-beats');
+      await tester.dragUntilVisible(find.text('Bass'), find.byType(ListView).first, const Offset(0, -60));
+      await tester.pump();
+      await tester.tap(find.text('Bass'));
+      await _wait(tester);
+      await _picture(tester, 'x-$name-bass');
       app.library.change(() => app.library.beats.wholeChain = true);
       await _wait(tester);
       await tester.tap(find.byIcon(Icons.library_music_outlined));

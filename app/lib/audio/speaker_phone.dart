@@ -83,12 +83,14 @@ class DeviceSpeaker extends Speaker {
   double get heard => math.min(written.toDouble(), _known + (_known > 0 ? _since.elapsedMicroseconds * rate / 1e6 : 0));
 
   @override
-  void prepare(int id, Float32List sound) {
-    final data = Int16List(sound.length);
-    for (var i = 0; i < sound.length; i++) {
-      data[i] = (sound[i].clamp(-1.0, 1.0) * 32767).round();
+  void prepare(int id, Float32List left, [Float32List? right]) {
+    final channels = [left, ?right], data = Int16List(left.length * channels.length);
+    for (final (c, channel) in channels.indexed) {
+      for (var i = 0; i < left.length; i++) {
+        data[i * channels.length + c] = (channel[i].clamp(-1.0, 1.0) * 32767).round();
+      }
     }
-    _call('prepare', {'id': id, 'data': Uint8List.sublistView(data)});
+    _call('prepare', {'id': id, 'channels': channels.length, 'data': Uint8List.sublistView(data)});
   }
 
   @override

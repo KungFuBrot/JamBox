@@ -27,9 +27,11 @@ Future<void> main() async {
   LicenseRegistry.addLicense(() async* {
     yield LicenseEntryWithLineBreaks(['Basic Pitch'], await rootBundle.loadString('assets/licenses/basic-pitch.txt'));
     yield LicenseEntryWithLineBreaks(['Roboto'], await rootBundle.loadString('assets/fonts/LICENSE.txt'));
+    yield LicenseEntryWithLineBreaks(['Drum recordings and beats'], await rootBundle.loadString('assets/licenses/drums.txt'));
   });
   final library = Library(device: Device(), speaker: Speaker(), deviceLang: () => WidgetsBinding.instance.platformDispatcher.locale.languageCode == 'de' ? Lang.de : Lang.en);
   await library.open();
+  unawaited(library.openKits((asset) async => Uint8List.sublistView(await rootBundle.load(asset))));
   runApp(JamBoxApp(library: library));
 }
 

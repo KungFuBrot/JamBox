@@ -6,6 +6,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 
 import '../music/beat.dart';
+import 'bass.dart';
 import 'drums.dart';
 import 'player.dart';
 
@@ -21,7 +22,7 @@ class BeatPlayer extends Player {
   /// Where the sound is now: place in the chain, pattern and step. Null while nothing plays.
   final now = ValueNotifier<({int place, int pattern, int step})?>(null);
 
-  final _drums = DrumMixer(), _moments = Moments<({int place, int pattern, int step})>();
+  final _drums = DrumMixer(), _bass = BassSynth(), _glue = Glue(), _moments = Moments<({int place, int pattern, int step})>();
   int _place = 0, _step = 0;
 
   /// The pattern being played, and frames until its next step and since its beginning.
@@ -39,43 +40,96 @@ class BeatPlayer extends Player {
     _step = 0;
     _until = 0;
     _drums.clear();
+    _bass.clear();
+    _slides = false;
+    _quarters = 0;
+    _glue.clear();
     _moments.clear();
     _current = wholeChain ? beat.chain.first : pattern;
-    // Calculating a sound takes a moment, which would be missing later.
+    prepare();
+  }
+
+  /// Unpacks the recordings the beat needs. Takes a moment, so it is good to have it done before playing.
+  void prepare() {
     for (final drum in Drum.values) {
-      if (beat.patterns.any((p) => p.steps[drum]!.any((h) => h != Hit.none))) beat.kit.sound(drum);
+      if (beat.patterns.any((p) => p.steps[drum]!.any((h) => h != Hit.none))) beat.kit.prepare(drum);
     }
   }
 
   @override
   void end() => now.value = null;
 
+  /// Hits are planned so long before their step, because a hand may also be early.
+  static const _early = 0.05;
+
+  /// Whether the last step of the bass slides on into the next one.
+  bool _slides = false;
+
+  /// How much has been played since the beginning, for the filter that moves by itself.
+  double _quarters = 0;
+
   double get _perBeat => stage.speaker.rate * 60 / beat.bpm;
 
   @override
   bool render(Float32List left, Float32List right, int at) {
     final n = left.length, l = Float64List(n), r = Float64List(n);
-    while (_until < n) {
+    while (_until < n + _early * stage.speaker.rate) {
       final p = beat.patterns[_current];
       if (_step >= p.length) {
         _advance();
         continue;
       }
       for (final MapEntry(key: drum, value: steps) in p.steps.entries) {
-        final hit = steps[_step];
-        if (hit == Hit.none || beat.muted.contains(drum)) continue;
-        _drums.hit(beat.kit, drum, hit.velocity * beat.volumes[drum]!, _until.round());
+        if (steps[_step] == Hit.none || beat.muted.contains(drum)) continue;
+        final (:velocity, :late) = beat.touchOf(p, drum, _step);
+        final when = math.max(0, (_until + late * _perBeat).round());
+        _drums.hit(beat.kit, drum, velocity, beat.volumes[drum]!, when);
+        if (drum == Drum.kick) _bass.duck(when);
       }
       _moments.add(at + _until.round(), (place: _place, pattern: _current, step: _step));
       final here = beat.positionOf(p, _step);
       _step++;
-      final next = _step < p.length ? beat.positionOf(p, _step) : p.bars * 4.0;
-      _until += (next - here) * _perBeat;
+      final next = _step < p.length ? beat.positionOf(p, _step) : p.bars * 4.0, frames = (next - here) * _perBeat;
+      _planBass(p.bass[_step - 1], frames);
+      _until += frames;
     }
     _until -= n;
     _drums.render(l, r);
+    _addBass(l, r);
+    _glue(l, r);
     master(l, r, left, right, 0.9);
     return true;
+  }
+
+  void _planBass(BassStep step, double frames) {
+    final at = _until.round(), note = step.note;
+    if (note != null) {
+      _bass.play(at, (beat.bass.root + note).toDouble(), accent: step.accent, glide: _slides);
+      _slides = true;
+    } else if (!_slides) {
+      return;
+    }
+    if (step.slide) return;
+    // A step without a note only ends the slide.
+    _bass.release(note == null ? at : (_until + frames * beat.bass.sound.gate).round());
+    _slides = false;
+  }
+
+  void _addBass(Float64List left, Float64List right) {
+    final settings = beat.bass, out = Float64List(left.length);
+    _bass
+      ..sound = settings.sound
+      ..cutoff = settings.cutoffAt(_quarters)
+      ..resonance = settings.resonance
+      ..pump = settings.pump
+      ..pumpFrames = 0.62 * _perBeat
+      ..render(out);
+    _quarters += left.length / _perBeat;
+    final volume = settings.muted ? 0.0 : settings.volume;
+    for (var i = 0; i < out.length; i++) {
+      left[i] += out[i] * volume;
+      right[i] += out[i] * volume;
+    }
   }
 
   void _advance() {

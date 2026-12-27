@@ -3,10 +3,12 @@ library;
 
 import 'dart:async';
 import 'dart:collection';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 
 import 'drums.dart';
+import 'samples.dart';
 import 'speaker.dart';
 
 /// Only one plays at a time: starting one stops the other.
@@ -126,54 +128,75 @@ abstract class Player extends ChangeNotifier {
 
 /// Plays drum sounds at given moments.
 class DrumMixer {
-  final _open = <_Hit>[];
+  final _open = <_Hit>[], _rounds = <(Kit, Drum), int>{};
 
-  /// [at]: frames from the beginning of the next piece.
-  void hit(Kit kit, Drum drum, double volume, int at) {
+  /// [at]: frames from the beginning of the next piece, which may be shorter than that.
+  void hit(Kit kit, Drum drum, double velocity, double volume, int at) {
+    final round = _rounds.update((kit, drum), (n) => n + 1, ifAbsent: () => 0), take = kit.take(drum, velocity, round);
+    if (take == null) return;
     // A closed hi-hat ends an open one.
-    if (drum == Drum.hat) {
+    if (drum == Drum.hat || drum == Drum.openHat) {
       for (final h in _open) {
         if (h.drum == Drum.openHat && h.until == null) h.until = at;
       }
     }
-    _open.add(_Hit(drum, kit.sound(drum), volume, at));
+    _open.add(_Hit(drum, take, Kit.gain(velocity) * volume / 32768, at));
   }
 
-  void clear() => _open.clear();
+  void clear() {
+    _open.clear();
+    _rounds.clear();
+  }
+
+  static const _fade = 1200;
 
   void render(Float64List left, Float64List right) {
     final n = left.length;
     for (final h in _open) {
-      final pan = _pans[h.drum] ?? 0.0, l = h.volume * (1 - pan.clamp(0, 1)), r = h.volume * (1 + pan.clamp(-1, 0));
-      for (var i = h.at < 0 ? 0 : h.at; i < n; i++) {
-        final k = i - h.at;
-        if (k >= h.sound.length) break;
-        var v = h.sound[k];
-        final until = h.until;
+      final l = h.take.left, r = h.take.right, until = h.until;
+      for (var i = math.max(0, h.at), k = i - h.at; i < n && k < l.length; i++, k++) {
+        var v = h.volume;
         if (until != null && i > until) {
-          final gone = 1 - (i - until) / 500;
+          final gone = 1 - (i - until) / _fade;
           if (gone <= 0) break;
           v *= gone;
         }
-        left[i] += v * l;
-        right[i] += v * r;
+        left[i] += v * l[k];
+        right[i] += v * r[k];
       }
       h.at -= n;
-      if (h.until != null) h.until = h.until! - n;
+      if (until != null) h.until = until - n;
     }
-    _open.removeWhere((h) => -h.at >= h.sound.length || (h.until ?? 0) < -500);
+    _open.removeWhere((h) => -h.at >= h.take.length || (h.until ?? 0) < -_fade);
   }
-
-  static const _pans = {Drum.hat: 0.25, Drum.openHat: 0.25, Drum.ride: -0.3, Drum.crash: 0.3, Drum.lowTom: 0.3, Drum.highTom: -0.25, Drum.shaker: -0.35, Drum.cowbell: 0.2};
 }
 
 class _Hit {
-  _Hit(this.drum, this.sound, this.volume, this.at);
+  _Hit(this.drum, this.take, this.volume, this.at);
   final Drum drum;
-  final Float32List sound;
+  final Take take;
   final double volume;
   int at;
   int? until;
+}
+
+/// Presses the loudest moments together, as at the end of a mixing desk: everything sounds closer and more like one piece.
+class Glue {
+  static const _from = 0.22, _slope = -0.6, _makeUp = 1.9;
+  static final _up = math.exp(-1 / (0.009 * soundRate)), _down = math.exp(-1 / (0.16 * soundRate));
+  double _level = 0;
+
+  void clear() => _level = 0;
+
+  void call(Float64List left, Float64List right) {
+    for (var i = 0; i < left.length; i++) {
+      final now = math.max(left[i].abs(), right[i].abs()), keep = now > _level ? _up : _down;
+      _level = keep * _level + (1 - keep) * now;
+      final gain = _level > _from ? _makeUp * math.pow(_level / _from, _slope) : _makeUp;
+      left[i] *= gain;
+      right[i] *= gain;
+    }
+  }
 }
 
 /// Remembers what belongs to which moment, until that moment is heard.

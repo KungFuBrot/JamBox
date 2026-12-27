@@ -16,6 +16,8 @@ import 'package:jambox/music/beat.dart';
 import 'package:jambox/music/chords.dart';
 import 'package:jambox/music/score.dart';
 
+import 'kits.dart';
+
 /// Lets the app play a song and returns the sound, as if it had been recorded.
 Pcm _record(Score score, {Beat? beat}) {
   final speaker = SilentSpeaker(), player = SongPlayer(Stage(speaker))
@@ -36,6 +38,8 @@ Pcm _record(Score score, {Beat? beat}) {
 Uint8List _model() => File('assets/notes.bin').readAsBytesSync();
 
 void main() {
+  setUpAll(openKits);
+
   test('the network calculates what the original calculates', () {
     // Two seconds of three sine waves; the numbers were calculated with nmp.onnx and onnxruntime.
     final window = Float32List.fromList([

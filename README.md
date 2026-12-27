@@ -4,17 +4,18 @@
 
 ### ➜ [Open in the browser](https://kungfubrot.github.io/JamBox/) or [install the Android app](#install)
 
-<img src="docs/beats.png" alt="The drum computer with twelve drums and sixteen steps" width="200"> <img src="docs/tab.png" alt="A song as tablature with the current and the next chord" width="200"> <img src="docs/chords.png" alt="Grips for A minor" width="200">
+<img src="docs/beats.png" alt="The drum computer with twelve drums and sixteen steps" width="200"> <img src="docs/bass.png" alt="The bass: notes, accents and slides on a grid" width="200"> <img src="docs/tab.png" alt="A song as tablature with the current and the next chord" width="200"> <img src="docs/chords.png" alt="Grips for A minor" width="200">
 
 ## Install
 
-1. On the phone, download [JamBox-1.0.0.apk](https://github.com/KungFuBrot/JamBox/releases/download/v1.0.0/JamBox-1.0.0.apk) (Android 8 or newer).
+1. On the phone, download [JamBox-1.1.0.apk](https://github.com/KungFuBrot/JamBox/releases/download/v1.1.0/JamBox-1.1.0.apk) (Android 8 or newer).
 2. Open the file. Android asks once whether your browser may install apps: allow it.
 3. If Play Protect warns about an unknown developer, choose **More details → Install anyway**. The app is not in the Play Store, so Google does not know it.
 
 ## What it does
 
-- **Beats:** sixteen steps or triplets, twelve drums, four drum kits, pads to play and record, twelve grooves to start from. Beats can be kept as WAV files.
+- **Beats:** five kits with twelve drums each, almost all of them real recordings, and 32 ready-made beats, 23 of them played by real drummers and the rest for techno, acid, house, trap and more. Sixteen steps or triplets, pads to play and record. Beats can be kept as WAV files.
+- **Bass for techno and more:** a synthesiser with four sounds, notes on a grid, accents, slides, a filter that moves by itself, and pumping along with the bass drum.
 - **Songs from recordings:** MP3, M4A, WAV and more. JamBox finds beat, bars and chords and makes an accompaniment for the guitar. If only one guitar plays, it also writes down the single notes.
 - **Songs from files:** Guitar Pro 3 to 8, MusicXML and MIDI, with all their tracks.
 - **Practising:** 25 to 150 % speed at the same pitch, repeat a part, metronome, count-in, a beat of your own, capo. Your own lyrics scroll along.
@@ -36,4 +37,7 @@ How it works, how well it recognises, and releases: [docs/technical.md](docs/tec
 
 ## Sources
 
-Single notes: [Basic Pitch](https://github.com/spotify/basic-pitch) by Spotify (Apache 2.0). Font: Roboto (Apache 2.0). All sounds are calculated, all starter songs are in the public domain.
+- **Drums:** [Virtuosity Drums](https://github.com/sfzinstruments/virtuosity_drums), [Big Rusty Drums](https://github.com/sfzinstruments/karoryfer.big-rusty-drums) and [VCSL](https://github.com/sgossner/VCSL) (CC0), [808](https://archive.org/details/808_variations) by Chris Beckstrom (CC BY 4.0)
+- **Played beats:** [Groove MIDI Dataset](https://magenta.tensorflow.org/datasets/groove) by Google (CC BY 4.0), adapted
+- **Single notes:** [Basic Pitch](https://github.com/spotify/basic-pitch) by Spotify (Apache 2.0)
+- Font: Roboto (Apache 2.0). The bass, the guitar and other instruments of songs are calculated, all starter songs are in the public domain.

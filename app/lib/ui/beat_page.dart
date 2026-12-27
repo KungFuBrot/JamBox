@@ -11,10 +11,13 @@ import '../audio/beat_player.dart';
 import '../audio/drums.dart';
 import '../library.dart';
 import '../music/beat.dart';
+import 'bass_view.dart';
 import 'beat_sheets.dart';
 import 'look.dart';
 import 'motion.dart';
 import 'texts.dart';
+
+enum _View { steps, bass, pads }
 
 class BeatPage extends StatefulWidget {
   const BeatPage({super.key, required this.library, required this.lights});
@@ -28,7 +31,8 @@ class BeatPage extends StatefulWidget {
 
 class _BeatPageState extends State<BeatPage> with AutomaticKeepAliveClientMixin {
   Drum _drum = Drum.kick;
-  bool _pads = false, _recording = false;
+  _View _view = _View.steps;
+  bool _recording = false;
 
   /// Which bar of a pattern with two bars is shown.
   int _half = 0;
@@ -99,7 +103,9 @@ class _BeatPageState extends State<BeatPage> with AutomaticKeepAliveClientMixin 
                 const SizedBox(height: 10),
                 _patterns(context),
                 const SizedBox(height: 8),
-                if (!_pads) ...[
+                if (_view == _View.bass)
+                  BassGrid(library: _library, pattern: _pattern, half: half)
+                else if (_view == _View.steps) ...[
                   StepGrid(
                     beat: _beat,
                     pattern: _pattern,
@@ -129,16 +135,16 @@ class _BeatPageState extends State<BeatPage> with AutomaticKeepAliveClientMixin 
                 Row(
                   children: [
                     Expanded(
-                      child: Choice<bool>(selected: _pads, options: {false: Texts.of(context)('Schritte', 'Steps'), true: 'Pads'}, onChanged: (v) => setState(() => _pads = v)),
+                      child: Choice<_View>(selected: _view, options: {_View.steps: Texts.of(context)('Schritte', 'Steps'), _View.bass: 'Bass', _View.pads: 'Pads'}, onChanged: (v) => setState(() => _view = v)),
                     ),
-                    if (_pattern.bars > 1 && !_pads) ...[
+                    if (_pattern.bars > 1 && _view != _View.pads) ...[
                       const SizedBox(width: 10),
                       for (var i = 0; i < 2; i++) Padding(padding: const EdgeInsets.only(left: 6), child: Pill('${i + 1}', width: 40, selected: half == i, onTap: () => setState(() => _half = i))),
                     ],
                   ],
                 ),
                 const SizedBox(height: 10),
-                _kits(context),
+                _view == _View.bass ? BassKnobs(library: _library) : _kits(context),
               ],
             );
           },
@@ -335,7 +341,7 @@ class _BeatPageState extends State<BeatPage> with AutomaticKeepAliveClientMixin 
       for (final (i, k) in Kit.values.indexed)
         Expanded(
           child: Padding(
-            padding: EdgeInsets.only(left: i == 0 ? 0 : 7),
+            padding: EdgeInsets.only(left: i == 0 ? 0 : 6),
             child: Pill(
               k.name,
               width: double.infinity,

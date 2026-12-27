@@ -14,8 +14,8 @@ import 'stretch.dart';
 import 'strings.dart';
 
 class _Event {
-  const _Event(this.second, this.drum, this.volume, this.kit);
-  final double second, volume;
+  const _Event(this.second, this.drum, this.velocity, this.kit, [this.volume = 1]);
+  final double second, velocity, volume;
   final Drum drum;
   final Kit kit;
 }
@@ -166,11 +166,14 @@ class SongPlayer extends Player {
         final at = beat.positionOf(pattern, s);
         if (at >= bar.length - 0.01) break;
         for (final MapEntry(:key, :value) in pattern.steps.entries) {
-          final hit = value[half * perBar + s];
-          if (hit != Hit.none && !beat.muted.contains(key)) _beatEvents.add(_Event(score.time.secondsAt(bar.at + at), key, hit.velocity * beat.volumes[key]!, beat.kit));
+          final step = half * perBar + s;
+          if (value[step] == Hit.none || beat.muted.contains(key)) continue;
+          final (:velocity, :late) = beat.touchOf(pattern, key, step);
+          _beatEvents.add(_Event(score.time.secondsAt(bar.at + math.max(0, at + late)), key, velocity, beat.kit, beat.volumes[key]!));
         }
       }
     }
+    _beatEvents.sort((a, b) => a.second.compareTo(b.second));
     _nextOf[_beatEvents] = _find(_beatEvents, _second);
   }
 
@@ -201,9 +204,8 @@ class SongPlayer extends Player {
   @override
   void begin() {
     super.begin();
-    // Calculating a sound takes a moment, which would be missing later.
     for (final (kit, drum) in {for (final e in [..._drumEvents, ..._clicks, ..._beatEvents]) (e.kit, e.drum)}) {
-      kit.sound(drum);
+      kit.prepare(drum);
     }
     final score = _score!;
     var at = position.value;
@@ -222,7 +224,7 @@ class SongPlayer extends Player {
     if (_countIn && !_started) {
       final bar = score.bars[score.barAt(at)], beats = beatsOf(bar).length, step = 60 / score.time.tempoAt(at + 0.5) * bar.length / beats / _speed;
       for (var i = 0; i < beats; i++) {
-        _drums.hit(Kit.tr808, i == 0 ? Drum.cowbell : Drum.rim, 0.9, (i * step * stage.speaker.rate).round());
+        _drums.hit(Kit.tr808, i == 0 ? Drum.cowbell : Drum.rim, 1, 0.9, (i * step * stage.speaker.rate).round());
       }
       _wait = (beats * step * stage.speaker.rate).round();
     }
@@ -283,7 +285,7 @@ class SongPlayer extends Player {
         var next = _nextOf[events] ?? 0;
         for (; next < events.length && events[next].second < until; next++) {
           final e = events[next];
-          if (volume > 0) _drums.hit(e.kit, e.drum, e.volume * volume, frameOf(e.second));
+          if (volume > 0) _drums.hit(e.kit, e.drum, e.velocity, e.volume * volume, frameOf(e.second));
         }
         _nextOf[events] = next;
       }

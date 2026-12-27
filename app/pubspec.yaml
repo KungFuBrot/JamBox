@@ -1,7 +1,7 @@
 name: jambox
 description: "Drum computer, and songs as guitar tablature: recognises chords in recordings, opens Guitar Pro, MusicXML and MIDI."
 publish_to: 'none'
-version: 1.0.0+1
+version: 1.1.0+2
 
 environment:
   sdk: ^3.14.4
@@ -27,6 +27,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/notes.bin
+    - assets/kits/
     - assets/fonts/LICENSE.txt
     - assets/licenses/
   # The font of Android phones. The website would otherwise fetch it from Google.

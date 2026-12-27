@@ -9,7 +9,7 @@ import 'look.dart';
 import 'texts.dart';
 
 /// Must match `version` in pubspec.yaml; a test checks that.
-const appVersion = '1.0.0';
+const appVersion = '1.1.0';
 
 const repoUrl = 'https://github.com/KungFuBrot/JamBox';
 const appSite = 'https://kungfubrot.github.io/JamBox/';
@@ -75,6 +75,14 @@ class SettingsPage extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(t('Einzelne Töne erkennt „Basic Pitch“ von Spotify (Apache 2.0).', 'Single notes are recognised by "Basic Pitch" by Spotify (Apache 2.0).'), style: mutedText),
+            const SizedBox(height: 6),
+            Text(
+              t(
+                'Das Schlagzeug ist echt aufgenommen: „Virtuosity Drums“, „Big Rusty Drums“ und „VCSL“ (CC0), 808 von Chris Beckstrom (CC BY 4.0). Die gespielten Beats stammen aus dem „Groove MIDI Dataset“ von Google (CC BY 4.0).',
+                'The drums are real recordings: "Virtuosity Drums", "Big Rusty Drums" and "VCSL" (CC0), 808 by Chris Beckstrom (CC BY 4.0). The played beats come from the "Groove MIDI Dataset" by Google (CC BY 4.0).',
+              ),
+              style: mutedText,
+            ),
             for (final (icon, text, action) in [
               kIsWeb
                   ? (Icons.android, t('Als App für Android holen', 'Get the Android app'), () => _open(context, '$repoUrl#install'))

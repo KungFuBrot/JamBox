@@ -12,6 +12,9 @@
 | `app/tool/measure.dart` | measures the recognition against recordings with known solutions |
 | `.github/workflows/publish.yml` | tests, builds and publishes the website after every push to `main` |
 | `scripts/export_model.py` | turns Basic Pitch's `nmp.onnx` into `app/assets/notes.bin` |
+| `scripts/make_kits.py` | mixes the drum kits in `app/assets/kits` from the free recordings |
+| `scripts/make_grooves.py` | takes the played beats from the Groove MIDI Dataset |
+| `app/tool/render_test.dart` | writes all ready-made beats as WAV files, to listen and measure |
 | `scripts/make_fixtures.py` | writes the Guitar Pro files for the tests |
 | `scripts/check_release.py` | looks for local folder names in a finished APK |
 
@@ -43,6 +46,20 @@ The recordings (CC BY 4.0) are not part of this repository. The tool explains th
 ## Playing
 
 Everything is calculated in blocks of 512 frames, 0.18 s ahead, on the main thread: plucked strings after Karplus and Strong, drums, and the recording, stretched with WSOLA. The loudspeaker reports what has been heard; from that the cursor follows. On Android a thread feeds an `AudioTrack`; pads have tracks of their own for short delays. In the browser it is Web Audio.
+
+### Drums
+
+Until 1.0.0 the drums were calculated. They sounded hollow: between 500 and 4000 Hz they had almost 30 dB less than below. Since 1.1.0 they are recordings.
+
+- A kit file (`samples.dart`) holds for each drum layers from soft to hard and several takes of the same hit. A soft hit is a recording of a soft hit, and two hits in a row are never the same one.
+- `make_kits.py` mixes close, overhead and room microphones, equalises and compresses. Skins, clicks and claps of the 909 are still calculated, no recording with a clear licence was found; its cymbals are recordings in six bits, as in the original.
+- `make_grooves.py` looks for two bars that are typical of a performance and fit the grid, for a variation and for a fill. For every hit it keeps strength and timing. Changing a step in the app drops what was played there.
+- Steps set by hand sound a little uneven in the acoustic kits, always in the same way, and exact in the 808 and 909.
+- At the end a compressor holds everything together (`Glue` in `player.dart`).
+
+### Bass
+
+`bass.dart` is a synthesiser for one voice after the TB-303: band-limited waves, a filter of four steps with resonance (solved without delay, twice the sample rate), a short envelope and slides. `Pattern.bass` holds a note, accent and slide for each step; `Bass` in `beat.dart` the settings of a beat. A step without a note but with a slide makes the note before longer. Tests check that it is in tune and that no folded overtones appear. When a beat accompanies a song, only its drums play, as the bass would be in the wrong key.
 
 ## Songs
 

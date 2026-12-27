@@ -4,11 +4,13 @@ library;
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 
 import 'analysis/recording.dart';
 import 'analysis/signal.dart';
+import 'audio/bass.dart';
 import 'audio/beat_player.dart';
 import 'audio/drums.dart';
 import 'audio/player.dart';
@@ -138,7 +140,7 @@ class Library extends ChangeNotifier {
     if (json['removed'] is List) _removed.addAll((json['removed']! as List).whereType<String>());
     beats
       ..beat = json['beat'] is Map<String, Object?> ? Beat.fromJson(json['beat']! as Map<String, Object?>) : grooves.first.copy()
-      ..wholeChain = json['wholeChain'] == true;
+      ..wholeChain = json['wholeChain'] == true || json['beat'] == null;
     notifyListeners();
   }
 
@@ -176,19 +178,52 @@ class Library extends ChangeNotifier {
 
   Kit? _loaded;
 
-  /// Calculates and loads the sounds of the kit, so that the first touch of a pad is not late.
-  void loadKit() {
-    if (_loaded == beat.kit) return;
-    _loaded = beat.kit;
-    for (final d in Drum.values) {
-      stage.speaker.prepare(d.index, beat.kit.sound(d));
+  /// Fetches the recordings of all kits, first those that are needed first.
+  Future<void> openKits(Future<Uint8List> Function(String asset) read) async {
+    for (final kit in {beat.kit, Kit.studio, Kit.tr808, ...Kit.values}) {
+      if (kit.isReady) continue;
+      try {
+        kit.open(await read(kit.asset));
+      } on Object catch (e) {
+        debugPrint('${kit.asset}: $e');
+        continue;
+      }
+      if (kit == beat.kit) loadKit();
     }
   }
 
+  /// Loads the sounds of the kit, so that the first touch of a pad is not late.
+  void loadKit() {
+    final kit = beat.kit;
+    if (_loaded == kit || !kit.isReady) return;
+    _loaded = kit;
+    for (final d in Drum.values) {
+      for (var round = 0; round < _roundsOf(d); round++) {
+        final take = kit.take(d, _padStrength, round)!;
+        Float32List sound(Int16List x) => Float32List.fromList([for (final v in x) v / 32768]);
+        stage.speaker.prepare(d.index + 20 * round, sound(take.left), identical(take.left, take.right) ? null : sound(take.right));
+      }
+    }
+    beats.prepare();
+  }
+
+  /// As hard as a finger hits a pad. The drums that come most often have two recordings that take turns.
+  static const _padStrength = 0.9;
+  static int _roundsOf(Drum drum) => const {Drum.kick, Drum.snare, Drum.hat}.contains(drum) ? 2 : 1;
+  int _touches = 0;
+
   /// Plays a drum at once, next to whatever is playing.
-  void hit(Drum drum, [double volume = 1]) {
+  void hit(Drum drum, [double velocity = _padStrength]) {
     loadKit();
-    stage.speaker.fire(drum.index, volume * beat.volumes[drum]!.clamp(0, 1));
+    stage.speaker.fire(drum.index + 20 * (_touches++ % _roundsOf(drum)), (Kit.gain(velocity) * beat.volumes[drum]!).clamp(0, 1));
+  }
+
+  /// Plays a note of the bass, in semitones above its root.
+  void hearBass(int note, {bool accent = false}) {
+    const id = 101;
+    final bass = beat.bass;
+    stage.speaker.prepare(id, BassSynth.note(bass.sound, (bass.root + note).toDouble(), cutoff: bass.cutoff, resonance: bass.resonance, accent: accent));
+    stage.speaker.fire(id, bass.volume.clamp(0, 1).toDouble());
   }
 
   /// Lets a grip sound, from the lowest to the highest string.

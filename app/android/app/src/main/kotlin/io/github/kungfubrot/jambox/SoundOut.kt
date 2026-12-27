@@ -128,12 +128,12 @@ class SoundOut(private val context: Context, private val onLost: () -> Unit) {
         context.unregisterReceiver(unplugged)
     }
 
-    /** Loads a sound of one channel, so that [fire] can play it at once. */
-    fun prepare(id: Int, data: ByteArray) {
+    /** Loads a sound of one or two channels, so that [fire] can play it at once. */
+    fun prepare(id: Int, channels: Int, data: ByteArray) {
         shots.remove(id)?.release()
         val track = AudioTrack.Builder()
             .setAudioAttributes(attributes)
-            .setAudioFormat(format(AudioFormat.CHANNEL_OUT_MONO))
+            .setAudioFormat(format(if (channels == 2) AudioFormat.CHANNEL_OUT_STEREO else AudioFormat.CHANNEL_OUT_MONO))
             .setTransferMode(AudioTrack.MODE_STATIC)
             .setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY)
             .setBufferSizeInBytes(data.size)

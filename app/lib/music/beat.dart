@@ -3,7 +3,9 @@ library;
 
 import 'dart:math' as math;
 
+import '../audio/bass.dart';
 import '../audio/drums.dart';
+import 'grooves.dart';
 
 /// How loud a step is.
 enum Hit {
@@ -14,34 +16,118 @@ enum Hit {
 
   const Hit(this.velocity);
   final double velocity;
+
+  static Hit of(double velocity) => velocity < 0.5 ? soft : (velocity < 0.88 ? normal : accent);
+}
+
+/// How a drummer played a hit: how hard, from 0 to 1, and how much later than its step, in beats.
+typedef Touch = ({double velocity, double late});
+
+/// A step of the bass: a note in semitones above the lowest one, or none.
+///
+/// With [slide] the tone does not end with the step but slides on to the next note. On a step without a note it
+/// makes the note before longer.
+class BassStep {
+  const BassStep([this.note, this.accent = false, this.slide = false]);
+
+  static const none = BassStep(), highest = 12;
+
+  final int? note;
+  final bool accent, slide;
+
+  BassStep withNote(int? note) => BassStep(note, accent, slide);
+  BassStep withAccent(bool accent) => BassStep(note, accent, slide);
+  BassStep withSlide(bool slide) => BassStep(note, accent, slide);
+
+  /// "7as": note 7 with accent and slide; "-": nothing, "s": the note before goes on.
+  factory BassStep.parse(String text) => BassStep(switch (int.tryParse(text.replaceAll(RegExp('[^0-9]'), ''))) { final n? when n <= highest => n, _ => null }, text.contains('a'), text.contains('s'));
+
+  @override
+  String toString() {
+    final text = '${note ?? ''}${accent ? 'a' : ''}${slide ? 's' : ''}';
+    return text.isEmpty ? '-' : text;
+  }
+
+  @override
+  bool operator ==(Object other) => other is BassStep && other.note == note && other.accent == accent && other.slide == slide;
+  @override
+  int get hashCode => Object.hash(note, accent, slide);
 }
 
 /// One or two bars.
 class Pattern {
-  Pattern({this.bars = 1, this.perBeat = 4, Map<Drum, List<Hit>>? steps}) : steps = {for (final d in Drum.values) d: _fit(steps?[d] ?? const [], bars * 4 * perBeat)};
+  Pattern({this.bars = 1, this.perBeat = 4, Map<Drum, List<Hit>>? steps, Map<Drum, Map<int, Touch>>? played, List<BassStep>? bass})
+    : steps = {for (final d in Drum.values) d: _fit(steps?[d] ?? const [], bars * 4 * perBeat)},
+      played = played ?? {},
+      bass = [for (var i = 0; i < bars * 4 * perBeat; i++) bass != null && i < bass.length ? bass[i] : BassStep.none];
+
+  /// From a performance: for each drum "step:strength:late ...", strength in hundredths and lateness in thousandths of a beat.
+  factory Pattern.played(int perBeat, Map<Drum, String> hits) {
+    final played = {for (final MapEntry(:key, :value) in hits.entries) key: _touches(value)};
+    final length = 8 * perBeat;
+    return Pattern(
+      bars: 2,
+      perBeat: perBeat,
+      played: played,
+      steps: {
+        for (final MapEntry(:key, :value) in played.entries) key: [for (var i = 0; i < length; i++) value[i] == null ? Hit.none : Hit.of(value[i]!.velocity)],
+      },
+    );
+  }
 
   /// Steps per beat: 4 for sixteenths, 3 for triplets.
   final int bars, perBeat;
   final Map<Drum, List<Hit>> steps;
 
+  /// Only in beats played by a drummer. Counts for a step as long as its [Hit] was not changed.
+  final Map<Drum, Map<int, Touch>> played;
+
+  final List<BassStep> bass;
+  bool get hasBass => bass.any((b) => b.note != null);
+
+  Touch? touchOf(Drum drum, int step) {
+    final touch = played[drum]?[step];
+    return touch != null && Hit.of(touch.velocity) == steps[drum]![step] ? touch : null;
+  }
+
   int get length => bars * 4 * perBeat;
-  bool get isEmpty => steps.values.every((s) => s.every((h) => h == Hit.none));
+  bool get isEmpty => !hasBass && steps.values.every((s) => s.every((h) => h == Hit.none));
 
   static List<Hit> _fit(List<Hit> steps, int length) => [for (var i = 0; i < length; i++) i < steps.length ? steps[i] : Hit.none];
 
-  Pattern copy() => Pattern(bars: bars, perBeat: perBeat, steps: steps);
+  Pattern copy() => Pattern(bars: bars, perBeat: perBeat, steps: steps, played: played, bass: bass);
 
   /// With one bar more or less. A new bar begins as a copy of the first.
-  Pattern withBars(int count) => count == bars ? this : Pattern(bars: count, perBeat: perBeat, steps: {for (final e in steps.entries) e.key: count > bars ? [...e.value, ...e.value] : e.value});
+  Pattern withBars(int count) {
+    if (count == bars) return this;
+    final longer = count > bars;
+    return Pattern(
+      bars: count,
+      perBeat: perBeat,
+      steps: {for (final e in steps.entries) e.key: longer ? [...e.value, ...e.value] : e.value},
+      bass: longer ? [...bass, ...bass] : bass,
+      played: {
+        for (final e in played.entries)
+          e.key: {
+            for (final MapEntry(key: step, value: touch) in e.value.entries)
+              if (step < math.min(length, count * 4 * perBeat)) ...{step: touch, if (longer) step + length: touch},
+          },
+      },
+    );
+  }
 
   /// Every beat in four or in three steps, the hits where they fit best.
   Pattern withPerBeat(int count) {
     if (count == perBeat) return this;
     final next = Pattern(bars: bars, perBeat: count);
+    int place(int i) => i ~/ perBeat * count + (count == 3 ? const [0, 1, 1, 2][i % 4] : const [0, 1, 3][i % 3]);
+    for (final (i, step) in bass.indexed) {
+      if (next.bass[place(i)] == BassStep.none) next.bass[place(i)] = step;
+    }
     for (final MapEntry(:key, :value) in steps.entries) {
       for (final (i, hit) in value.indexed) {
         if (hit == Hit.none) continue;
-        final part = count == 3 ? const [0, 1, 1, 2][i % 4] : const [0, 1, 3][i % 3], at = i ~/ perBeat * count + part;
+        final at = place(i);
         if (next.steps[key]![at].index < hit.index) next.steps[key]![at] = hit;
       }
     }
@@ -57,10 +143,15 @@ class Pattern {
       for (final MapEntry(:key, :value) in steps.entries)
         if (value.any((h) => h != Hit.none)) key.name: [for (final h in value) _signs[h.index]].join(),
     },
+    if (bass.any((b) => b != BassStep.none)) 'bass': bass.join(' '),
+    if (played.isNotEmpty)
+      'played': {
+        for (final MapEntry(:key, :value) in played.entries) key.name: [for (final MapEntry(key: step, value: t) in value.entries) '$step:${(t.velocity * 100).round()}:${(t.late * 1000).round()}'].join(' '),
+      },
   };
 
   factory Pattern.fromJson(Map<String, Object?> json) {
-    final steps = json['steps'];
+    final steps = json['steps'], played = json['played'], bass = json['bass'];
     return Pattern(
       bars: ((json['bars'] as num?)?.toInt() ?? 1).clamp(1, 2),
       perBeat: json['perBeat'] == 3 ? 3 : 4,
@@ -69,16 +160,69 @@ class Pattern {
           for (final d in Drum.values)
             if (steps[d.name] is String) d: parse(steps[d.name] as String),
       },
+      played: {
+        if (played is Map)
+          for (final d in Drum.values)
+            if (played[d.name] case final String text) d: _touches(text),
+      },
+      bass: bass is String ? parseBass(bass) : null,
     );
+  }
+
+  static List<BassStep> parseBass(String text) => [for (final s in text.split(' ')) if (s.isNotEmpty && s != '|') BassStep.parse(s)];
+
+  static Map<int, Touch> _touches(String text) {
+    final touches = <int, Touch>{};
+    for (final h in text.split(' ')) {
+      final parts = [for (final p in h.split(':')) int.tryParse(p)];
+      if (parts case [final int step, final int strength, final int late]) touches[step] = (velocity: (strength / 100).clamp(0, 1), late: (late / 1000).clamp(-0.5, 0.5));
+    }
+    return touches;
   }
 
   /// "x--o" -> normal, none, none, soft; "*" is an accent.
   static List<Hit> parse(String text) => [for (final c in text.split('')) if (c != ' ' && c != '|') Hit.values[math.max(0, _signs.indexOf(c))]];
 }
 
+/// How the bass of a beat sounds. All settings from 0 to 1, the volume up to 1.5.
+class Bass {
+  Bass({this.sound = BassSound.acid, this.root = 33, this.cutoff = 0.45, this.resonance = 0.6, this.sweep = 0, this.pump = 0.6, this.volume = 1, this.muted = false});
+
+  BassSound sound;
+
+  /// The lowest note as a MIDI number.
+  int root;
+  static const lowest = 28, highest = 40;
+
+  /// How open the filter is, how much it whistles, how far it opens and closes by itself within eight bars, and how much
+  /// the bass makes way for the bass drum.
+  double cutoff, resonance, sweep, pump, volume;
+  bool muted;
+
+  /// The filter after so many quarters.
+  double cutoffAt(double quarters) => (cutoff - 0.42 * sweep * math.cos(2 * math.pi * quarters / 32)).clamp(0, 1);
+
+  Map<String, Object?> toJson() => {'sound': sound.name, 'root': root, 'cutoff': cutoff, 'resonance': resonance, 'sweep': sweep, 'pump': pump, 'volume': volume, if (muted) 'muted': true};
+
+  factory Bass.fromJson(Map<String, Object?> json) {
+    double value(String key, double usual, [double top = 1]) => ((json[key] as num?)?.toDouble() ?? usual).clamp(0, top);
+    return Bass(
+      sound: BassSound.values.firstWhere((s) => s.name == json['sound'], orElse: () => BassSound.acid),
+      root: ((json['root'] as num?)?.toInt() ?? 33).clamp(lowest, highest),
+      cutoff: value('cutoff', 0.45),
+      resonance: value('resonance', 0.6),
+      sweep: value('sweep', 0),
+      pump: value('pump', 0.6),
+      volume: value('volume', 1, 1.5),
+      muted: json['muted'] == true,
+    );
+  }
+}
+
 class Beat {
-  Beat({this.name = '', this.bpm = 100, this.swing = 0, this.kit = Kit.studio, List<Pattern>? patterns, List<int>? chain, Map<Drum, double>? volumes, Set<Drum>? muted})
+  Beat({this.name = '', this.bpm = 100, this.swing = 0, this.kit = Kit.studio, Bass? bass, List<Pattern>? patterns, List<int>? chain, Map<Drum, double>? volumes, Set<Drum>? muted})
     : patterns = [for (var i = 0; i < 4; i++) patterns != null && i < patterns.length ? patterns[i] : Pattern()],
+      bass = bass ?? Bass(),
       chain = chain ?? [0],
       volumes = {for (final d in Drum.values) d: volumes?[d] ?? 1},
       muted = muted ?? {};
@@ -91,6 +235,7 @@ class Beat {
   /// 0 straight, 1 as in a shuffle: how much later every second sixteenth comes.
   double swing;
   Kit kit;
+  final Bass bass;
 
   /// Always four: A, B, C and D.
   final List<Pattern> patterns;
@@ -105,11 +250,26 @@ class Beat {
   /// When a step comes, in beats from the beginning of the pattern.
   double positionOf(Pattern pattern, int step) => step / pattern.perBeat + (pattern.perBeat == 4 && step.isOdd ? swing / 12 : 0);
 
+  /// How a hit sounds. Set by hand it is a little uneven, as a drummer would play it; a machine is exact.
+  Touch touchOf(Pattern pattern, Drum drum, int step) {
+    final played = pattern.touchOf(drum, step), velocity = pattern.steps[drum]![step].velocity;
+    if (played != null) return played;
+    if (!kit.hands) return (velocity: velocity, late: 0);
+    // Always the same for the same step, so that a beat sounds as it did before.
+    final random = math.Random(drum.index * 1000 + step * 7 + pattern.length);
+    final between = step % pattern.perBeat != 0 && const {Drum.hat, Drum.ride, Drum.shaker}.contains(drum);
+    return (
+      velocity: (velocity * (between ? 0.84 : 1) * (0.93 + 0.12 * random.nextDouble())).clamp(0.05, 1),
+      late: (random.nextDouble() - 0.4) * 0.012 * bpm / 100,
+    );
+  }
+
   Map<String, Object?> toJson() => {
     'name': name,
     'bpm': bpm,
     'swing': swing,
     'kit': kit.name,
+    'bass': bass.toJson(),
     'patterns': [for (final p in patterns) p.toJson()],
     'chain': chain,
     'volumes': {for (final e in volumes.entries) if (e.value != 1) e.key.name: e.value},
@@ -117,12 +277,13 @@ class Beat {
   };
 
   factory Beat.fromJson(Map<String, Object?> json) {
-    final patterns = json['patterns'], volumes = json['volumes'], muted = json['muted'], chain = json['chain'];
+    final patterns = json['patterns'], volumes = json['volumes'], muted = json['muted'], chain = json['chain'], bass = json['bass'];
     return Beat(
       name: json['name'] as String? ?? '',
       bpm: ((json['bpm'] as num?)?.round() ?? 100).clamp(slowest, fastest),
       swing: ((json['swing'] as num?)?.toDouble() ?? 0).clamp(0, 1),
       kit: Kit.values.firstWhere((k) => k.name == json['kit'], orElse: () => Kit.studio),
+      bass: bass is Map<String, Object?> ? Bass.fromJson(bass) : null,
       patterns: [if (patterns is List) for (final p in patterns.whereType<Map<String, Object?>>().take(4)) Pattern.fromJson(p)],
       chain: [if (chain is List) for (final c in chain.whereType<num>().take(64)) c.toInt().clamp(0, 3)].ifEmpty([0]),
       volumes: {if (volumes is Map) for (final d in Drum.values) if (volumes[d.name] is num) d: (volumes[d.name] as num).toDouble().clamp(0, 1.5)},
@@ -135,78 +296,79 @@ extension<T> on List<T> {
   List<T> ifEmpty(List<T> other) => isEmpty ? other : this;
 }
 
-/// Ready-made beats to start from.
-final grooves = [
-  _groove('Rock', 112, Kit.studio, {
-    Drum.kick: 'x---|----|x-x-|----', Drum.snare: '----|*---|----|*---', Drum.hat: 'x-o-|x-o-|x-o-|x-o-', //
-  }, {
-    Drum.kick: 'x---|----|x-x-|----', Drum.snare: '----|*---|--xx|x---', Drum.highTom: '----|----|----|-xx-', Drum.lowTom: '----|----|----|---*', Drum.hat: 'x-o-|x-o-|x---|----', //
-  }),
-  _groove('Pop', 104, Kit.studio, {
-    Drum.kick: 'x---|---x|--x-|----', Drum.snare: '----|*---|----|*---', Drum.hat: 'xoxo|xoxo|xoxo|xoxo', Drum.shaker: '--o-|--o-|--o-|--o-', //
-  }, {
-    Drum.kick: 'x---|---x|--x-|----', Drum.snare: '----|*---|----|*-xx', Drum.clap: '----|x---|----|x---', Drum.hat: 'xoxo|xoxo|xoxo|x---', Drum.openHat: '----|----|----|--x-', //
-  }),
-  _groove('Boom Bap', 88, Kit.lofi, {
-    Drum.kick: 'x--x|----|--x-|----', Drum.snare: '----|*---|----|*--o', Drum.hat: 'x-x-|x-x-|x-x-|x-xo', //
-  }, {
-    Drum.kick: 'x--x|----|-xx-|---x', Drum.snare: '----|*--o|-o--|*---', Drum.hat: 'x-x-|x-x-|x-x-|x---', Drum.openHat: '----|----|----|--x-', //
-  }, swing: 0.55),
-  _groove('Trap', 140, Kit.tr808, {
-    Drum.kick: 'x---|----|--x-|----', Drum.snare: '----|----|*---|----', Drum.clap: '----|----|x---|----', Drum.hat: 'x-x-|x-x-|x-xx|xxx-', //
-  }, {
-    Drum.kick: 'x---|--x-|--x-|-x--', Drum.snare: '----|----|*---|----', Drum.clap: '----|----|x---|----', Drum.hat: 'xxxx|x-x-|xxxx|xxxx', Drum.openHat: '----|----|----|--x-', //
-  }),
+/// Ready-made beats to start from: played by drummers, and made for drum machines.
+final grooves = [...played, ...programmed];
+
+/// The patterns are A: the beat, B: a variation, C: with a fill, D: the beat with a crash to begin with.
+///
+/// [volume] raises beats that are played softly, so that all are about equally loud.
+Beat playedBeat(String name, int bpm, Kit kit, int perBeat, double volume, List<Map<Drum, String>> patterns) {
+  final made = [for (final p in [...patterns, patterns.first]) Pattern.played(perBeat, p)], d = made.last;
+  d.steps[Drum.crash]![0] = Hit.normal;
+  for (final drum in const [Drum.hat, Drum.openHat, Drum.ride]) {
+    d.steps[drum]![0] = Hit.none;
+  }
+  return Beat(name: name, bpm: bpm, kit: kit, patterns: made, chain: [3, 0, 1, 2], volumes: {for (final d in Drum.values) d: volume});
+}
+
+/// Machines play these exactly as they are written, that is their style.
+final programmed = [
   _groove('House', 124, Kit.tr909, {
-    Drum.kick: '*---|*---|*---|*---', Drum.clap: '----|x---|----|x---', Drum.hat: 'o-o-|o-o-|o-o-|o-o-', Drum.openHat: '--x-|--x-|--x-|--x-', //
+    Drum.kick: '*---|*---|*---|*---', Drum.clap: '----|*---|----|*---', Drum.hat: 'o-oo|o-oo|o-oo|o-oo', Drum.openHat: '--x-|--x-|--x-|--x-', //
   }, {
-    Drum.kick: '*---|*---|*---|*---', Drum.clap: '----|x---|----|x-xx', Drum.openHat: '--x-|--x-|--x-|--x-', Drum.shaker: 'xoxo|xoxo|xoxo|xoxo', Drum.rim: '---x|--x-|-x--|x---', //
+    Drum.kick: '*---|*---|*---|*---', Drum.clap: '----|*---|----|*--o', Drum.hat: 'o-oo|o-oo|o-oo|o-oo', Drum.openHat: '--x-|--x-|--x-|--x-', Drum.rim: '---x|--x-|---x|--x-', Drum.shaker: 'oxox|oxox|oxox|oxox', //
+  }, swing: 0.2, bass: Bass(sound: BassSound.hollow, root: 33, cutoff: 0.52, resonance: 0.4, sweep: 0.2, pump: 0.5), lines: ('- - 0 - | - - 0 0 | - - 3 - | - 5 - 7', '- - 0 - | - - 0 0 | - - 10 - | 7 - 5 3')),
+  _groove('Techno', 132, Kit.tr909, {
+    Drum.kick: '*---|*---|*---|*---', Drum.openHat: '--x-|--x-|--x-|--x-', Drum.lowTom: '---o|---o|---o|--oo', Drum.clap: '----|x---|----|x---', //
+  }, {
+    Drum.kick: '*---|*---|*---|*---', Drum.openHat: '--x-|--x-|--x-|--x-', Drum.lowTom: '---o|---o|---o|--oo', Drum.clap: '----|x---|----|x---', Drum.ride: 'x-o-|x-o-|x-o-|x-o-', Drum.snare: '----|----|----|--oo', //
+  }, bass: Bass(sound: BassSound.dark, root: 29, cutoff: 0.62, resonance: 0.5, sweep: 0.45, pump: 0.75), lines: ('- 0 0 0a | - 0 0 0 | - 0 0 0a | - 0 0 3', '- 0 0 0a | - 0 0 0 | - 0 0 0a | - 3 1 0a')),
+  _groove('Acid', 130, Kit.tr909, {
+    Drum.kick: '*---|*---|*---|*---', Drum.openHat: '--x-|--x-|--x-|--x-', Drum.clap: '----|x---|----|x---', Drum.hat: 'o--o|o--o|o--o|o--o', //
+  }, {
+    Drum.kick: '*---|*---|*---|*---', Drum.openHat: '--x-|--x-|--x-|--x-', Drum.clap: '----|x---|----|x--x', Drum.hat: 'o--o|o--o|o--o|o---', Drum.snare: '----|----|----|-oxx', //
+  }, bass: Bass(sound: BassSound.acid, root: 33, cutoff: 0.57, resonance: 0.85, sweep: 0.65, pump: 0.35), lines: ('0a - 0 12s | 0 3 - 0a | 0s 12 0 - | 10as 0 3 -', '0a - 0 12s | 0 3 - 0a | 0s 12 0 7s | 10as 12 0 3a')),
+  _groove('Hard Techno', 145, Kit.tr909, {
+    Drum.kick: '*---|*---|*---|*---', Drum.ride: '--x-|--x-|--x-|--x-', Drum.hat: 'oxox|oxox|oxox|oxox', Drum.clap: '----|*---|----|*---', //
+  }, {
+    Drum.kick: '*---|*---|*---|x-xx', Drum.ride: '--x-|--x-|--x-|----', Drum.hat: 'oxox|oxox|oxox|----', Drum.clap: '----|*---|----|*---', Drum.snare: '----|----|oooo|xxx*', //
+  }, bass: Bass(sound: BassSound.dark, root: 30, cutoff: 0.7, resonance: 0.55, sweep: 0.3, pump: 0.85), lines: ('- 0 0a 0 | - 0 0a 0 | - 0 0a 0 | - 0 0a 1', '- 0 0a 0 | - 0 0a 0 | - 0 0a 0 | - 3 1a -')),
+  _groove('Minimal', 126, Kit.tr909, {
+    Drum.kick: '*---|*---|*---|*---', Drum.hat: '--x-|--xo|--x-|-ox-', Drum.rim: '---x|----|-x--|--o-', Drum.shaker: 'o-oo|o-oo|o-oo|o-oo', //
+  }, {
+    Drum.kick: '*---|*---|*---|*---', Drum.hat: '--x-|--xo|--x-|-ox-', Drum.rim: '---x|--o-|-x--|--ox', Drum.clap: '----|x---|----|x--o', Drum.shaker: 'o-oo|o-oo|o-oo|o-oo', Drum.highTom: '----|----|---o|-o--', //
+  }, swing: 0.25, bass: Bass(sound: BassSound.sub, root: 33, cutoff: 0.6, resonance: 0.4, pump: 0.6), lines: ('- - 0 - | - 0 - 12 | - - 0 - | - 3 - -', '- - 0 - | - 0 - 12 | - - 0 - | 7s 5 - 3')),
+  _groove('Detroit', 128, Kit.tr909, {
+    Drum.kick: '*---|*---|*---|*---', Drum.clap: '----|*---|----|*---', Drum.openHat: '--x-|--x-|--x-|--x-', Drum.hat: 'xo-o|xo-o|xo-o|xo-o', Drum.cowbell: '---o|--o-|-o--|o---', //
+  }, {
+    Drum.kick: '*---|*---|*---|*--o', Drum.clap: '----|*---|----|*---', Drum.snare: '-o-o|---o|-o--|--ox', Drum.openHat: '--x-|--x-|--x-|--x-', Drum.ride: 'x-x-|x-x-|x-x-|x-x-', Drum.cowbell: '---o|--o-|-o--|o---', //
+  }, swing: 0.15, bass: Bass(sound: BassSound.dark, root: 31, cutoff: 0.64, resonance: 0.5, sweep: 0.35, pump: 0.5), lines: ('0 - 0 10s | 12 - - 0 | - 0 - 7 | - 10 - -', '0 - 0 10s | 12 - - 0 | - 8 - 7 | - 5 3s -')),
+  _groove('Trap', 140, Kit.tr808, {
+    Drum.kick: '*---|----|--x-|----', Drum.clap: '----|----|*---|----', Drum.hat: 'x-o-|x-o-|x-oo|xoxo', //
+  }, {
+    Drum.kick: '*---|--x-|----|-x--', Drum.clap: '----|----|*---|----', Drum.snare: '----|----|----|---o', Drum.hat: 'xooo|x-o-|xoxo|xooo', Drum.openHat: '----|----|----|--x-', //
   }),
-  _groove('Disco', 118, Kit.studio, {
-    Drum.kick: '*---|*---|*---|*---', Drum.snare: '----|x---|----|x---', Drum.openHat: '--x-|--x-|--x-|--x-', Drum.hat: 'x---|x---|x---|x---', //
+  _groove('Electro', 112, Kit.tr808, {
+    Drum.kick: '*---|--x-|--x-|----', Drum.snare: '----|*---|----|*---', Drum.hat: 'xoxo|xoxo|xoxo|xoxo', Drum.cowbell: '--x-|-x--|----|----', //
   }, {
-    Drum.kick: '*---|*---|*---|*---', Drum.snare: '----|x---|----|xxxx', Drum.openHat: '--x-|--x-|--x-|----', Drum.hat: 'x---|x---|x---|x---', Drum.cowbell: 'x-xx|-xx-|x-xx|-xx-', //
-  }),
-  _groove('Funk', 98, Kit.studio, {
-    Drum.kick: '*-x-|----|--x-|-x--', Drum.snare: '----|*--o|-o-o|*--o', Drum.hat: 'xoxo|xoxo|xoxo|xoxo', //
+    Drum.kick: '*---|--x-|--x-|---x', Drum.snare: '----|*---|----|*---', Drum.clap: '----|x---|----|x-x-', Drum.hat: 'xoxo|xoxo|xoxo|xo--', Drum.openHat: '----|----|----|--x-', //
+  }, bass: Bass(sound: BassSound.hollow, root: 33, cutoff: 0.5, resonance: 0.45, pump: 0.4), lines: ('0 - - 0 | - - 0 - | 3 - - 0 | - - 10 -', '0 - - 0 | - - 0 - | 3 - 5 - | 7s 5 3 -')),
+  _groove('Lo-Fi', 78, Kit.lofi, {
+    Drum.kick: '*---|---o|--x-|----', Drum.snare: '----|x---|----|x---', Drum.hat: 'x-x-|x-xo|x-x-|x-x-', //
   }, {
-    Drum.kick: '*-x-|---x|--x-|-x--', Drum.snare: '-o--|*--o|-o-o|*-xx', Drum.hat: 'xoxo|xo--|xoxo|xoxo', Drum.openHat: '----|--x-|----|----', //
-  }, swing: 0.15),
-  _groove('Reggae', 76, Kit.studio, {
-    Drum.kick: '----|----|*---|----', Drum.rim: '----|----|x---|----', Drum.hat: 'x-xo|x-xo|x-xo|x-xo', //
-  }, {
-    Drum.kick: '----|----|*---|----', Drum.rim: '---x|--x-|x---|----', Drum.hat: 'x-xo|x-xo|x-xo|x---', Drum.openHat: '----|----|----|--x-', //
-  }, swing: 0.5),
-  _groove('Bossa Nova', 128, Kit.studio, {
-    Drum.kick: 'x--x|x--x|x--x|x--x', Drum.rim: 'x--x|--x-|--x-|-x--', Drum.hat: 'xoxo|xoxo|xoxo|xoxo', //
-  }, {
-    Drum.kick: 'x--x|x--x|x--x|x--x', Drum.rim: '--x-|x---|x--x|--x-', Drum.shaker: 'xoxo|xoxo|xoxo|xoxo', //
-  }),
-  _groove('Blues Shuffle', 92, Kit.studio, {
-    Drum.kick: 'x--|--x|x--|---', Drum.snare: '---|*--|---|*--', Drum.ride: 'x-x|x-x|x-x|x-x', //
-  }, {
-    Drum.kick: 'x--|--x|x--|---', Drum.snare: '---|*--|--x|*xx', Drum.ride: 'x-x|x-x|x-x|x--', //
-  }, perBeat: 3),
-  _groove('Metal', 160, Kit.studio, {
-    Drum.kick: 'xxxx|xxxx|xxxx|xxxx', Drum.snare: '----|*---|----|*---', Drum.ride: 'x---|x---|x---|x---', //
-  }, {
-    Drum.kick: 'x-xx|x-xx|x-xx|x-xx', Drum.snare: '----|*---|----|*-xx', Drum.crash: 'x---|----|x---|----', //
-  }),
-  _groove('Slow', 68, Kit.studio, {
-    Drum.kick: 'x---|----|x-o-|----', Drum.rim: '----|x---|----|x---', Drum.hat: 'x-o-|x-o-|x-o-|x-o-', //
-  }, {
-    Drum.kick: 'x---|----|x-o-|--o-', Drum.snare: '----|x---|----|x---', Drum.hat: 'x-o-|x-o-|x-o-|x-o-', Drum.crash: 'o---|----|----|----', //
-  }),
+    Drum.kick: '*---|---o|-xx-|---o', Drum.snare: '----|x--o|-o--|x---', Drum.hat: 'x-x-|x-xo|x-x-|x---', Drum.openHat: '----|----|----|--x-', //
+  }, swing: 0.6),
 ];
 
 /// Pattern A is the groove, B the same with a small change for the end of a line.
-Beat _groove(String name, int bpm, Kit kit, Map<Drum, String> a, Map<Drum, String> b, {double swing = 0, int perBeat = 4}) => Beat(
+Beat _groove(String name, int bpm, Kit kit, Map<Drum, String> a, Map<Drum, String> b, {double swing = 0, Bass? bass, (String, String)? lines}) => Beat(
   name: name,
   bpm: bpm,
   kit: kit,
   swing: swing,
+  bass: bass,
   patterns: [
-    for (final p in [a, b]) Pattern(perBeat: perBeat, steps: {for (final e in p.entries) e.key: Pattern.parse(e.value)}),
+    for (final (p, line) in [(a, lines?.$1), (b, lines?.$2)]) Pattern(steps: {for (final e in p.entries) e.key: Pattern.parse(e.value)}, bass: line == null ? null : Pattern.parseBass(line)),
   ],
   chain: [0, 0, 0, 1],
 );

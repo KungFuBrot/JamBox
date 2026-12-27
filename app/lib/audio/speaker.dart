@@ -25,7 +25,7 @@ abstract class Speaker {
   double get heard;
 
   /// A single sound, as fast as possible, next to everything else. For the pads.
-  void prepare(int id, Float32List sound);
+  void prepare(int id, Float32List left, [Float32List? right]);
   void fire(int id, double volume);
 
   /// Another app wants to play, or the headphones were pulled out.
@@ -45,7 +45,7 @@ class SilentSpeaker extends Speaker {
   int written = 0;
   @override
   double heard = 0;
-  final fired = <int>[];
+  final fired = <int>[], ready = <int>{};
   bool running = false;
 
   @override
@@ -60,7 +60,7 @@ class SilentSpeaker extends Speaker {
   @override
   void write(Float32List left, Float32List right) => written += left.length;
   @override
-  void prepare(int id, Float32List sound) {}
+  void prepare(int id, Float32List left, [Float32List? right]) => ready.add(id);
   @override
   void fire(int id, double volume) => fired.add(id);
   @override
