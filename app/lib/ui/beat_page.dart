@@ -348,7 +348,7 @@ class _BeatPageState extends State<BeatPage> with AutomaticKeepAliveClientMixin 
               selected: _beat.kit == k,
               onTap: () {
                 _set(() => _beat.kit = k);
-                _player.playing ? _library.loadKit() : _library.hit(_drum);
+                _player.playing ? unawaited(_library.loadKit()) : _library.hit(_drum);
               },
             ),
           ),

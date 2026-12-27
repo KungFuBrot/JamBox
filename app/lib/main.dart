@@ -117,7 +117,7 @@ class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin
   void initState() {
     super.initState();
     widget.library.device.listenForShared(_shared);
-    WidgetsBinding.instance.addPostFrameCallback((_) => widget.library.loadKit());
+    WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(widget.library.loadKit()));
   }
 
   @override

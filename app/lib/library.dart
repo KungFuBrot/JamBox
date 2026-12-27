@@ -177,6 +177,7 @@ class Library extends ChangeNotifier {
   // ---------------------------------------------------------------- drums
 
   Kit? _loaded;
+  final _pads = <Drum>{};
 
   /// Fetches the recordings of all kits, first those that are needed first.
   Future<void> openKits(Future<Uint8List> Function(String asset) read) async {
@@ -188,23 +189,33 @@ class Library extends ChangeNotifier {
         debugPrint('${kit.asset}: $e');
         continue;
       }
-      if (kit == beat.kit) loadKit();
+      if (kit == beat.kit) unawaited(loadKit());
     }
   }
 
-  /// Loads the sounds of the kit, so that the first touch of a pad is not late.
-  void loadKit() {
+  /// Loads the sounds of the kit, so that the first touch of a pad is not late. One drum after the other: all at once
+  /// would take so long that a beat which is playing breaks off.
+  Future<void> loadKit() async {
     final kit = beat.kit;
     if (_loaded == kit || !kit.isReady) return;
     _loaded = kit;
+    _pads.clear();
     for (final d in Drum.values) {
-      for (var round = 0; round < _roundsOf(d); round++) {
-        final take = kit.take(d, _padStrength, round)!;
-        Float32List sound(Int16List x) => Float32List.fromList([for (final v in x) v / 32768]);
-        stage.speaker.prepare(d.index + 20 * round, sound(take.left), identical(take.left, take.right) ? null : sound(take.right));
-      }
+      _loadPad(d);
+      beats.prepare([d]);
+      await Future<void>.delayed(Duration.zero);
+      if (_loaded != kit) return;
     }
-    beats.prepare();
+  }
+
+  void _loadPad(Drum d) {
+    final kit = _loaded;
+    if (kit == null || !_pads.add(d)) return;
+    for (var round = 0; round < _roundsOf(d); round++) {
+      final take = kit.take(d, _padStrength, round)!;
+      Float32List sound(Int16List x) => Float32List.fromList([for (final v in x) v / 32768]);
+      stage.speaker.prepare(d.index + 20 * round, sound(take.left), identical(take.left, take.right) ? null : sound(take.right));
+    }
   }
 
   /// As hard as a finger hits a pad. The drums that come most often have two recordings that take turns.
@@ -214,7 +225,8 @@ class Library extends ChangeNotifier {
 
   /// Plays a drum at once, next to whatever is playing.
   void hit(Drum drum, [double velocity = _padStrength]) {
-    loadKit();
+    unawaited(loadKit());
+    _loadPad(drum);
     stage.speaker.fire(drum.index + 20 * (_touches++ % _roundsOf(drum)), (Kit.gain(velocity) * beat.volumes[drum]!).clamp(0, 1));
   }
 

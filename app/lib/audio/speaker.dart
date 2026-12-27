@@ -24,6 +24,13 @@ abstract class Speaker {
   /// Frames that have left the loudspeaker since [start], as exactly as the device can tell.
   double get heard;
 
+  /// Frames the device has fetched since [start]. It fetches them long before they are heard, over Bluetooth up to
+  /// a third of a second. Only what is [written] beyond this keeps the sound from breaking off.
+  double get taken;
+
+  /// So many seconds should wait on top of what the player wants. Grows when this device has run out of sound.
+  double cushion = 0;
+
   /// A single sound, as fast as possible, next to everything else. For the pads.
   void prepare(int id, Float32List left, [Float32List? right]);
   void fire(int id, double volume);
@@ -35,6 +42,10 @@ abstract class Speaker {
   void keepAwake(bool on);
 
   double get rate => soundRate.toDouble();
+
+  /// How loud what is written and the single sounds become. Both at full level would be more than a loudspeaker can
+  /// take, and it would crackle whenever a pad is touched while a beat plays.
+  static const steadyLevel = 0.8, singleLevel = 0.7;
 }
 
 /// Makes no sound, but time passes as if it did. For tests.
@@ -45,6 +56,8 @@ class SilentSpeaker extends Speaker {
   int written = 0;
   @override
   double heard = 0;
+  @override
+  double get taken => heard;
   final fired = <int>[], ready = <int>{};
   bool running = false;
 

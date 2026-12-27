@@ -58,7 +58,7 @@ class MainActivity : FlutterActivity() {
                 "start" -> result.success(out.start())
                 "stop" -> result.success(out.stop())
                 "write" -> result.success(out.write(call.arguments as ByteArray))
-                "heard" -> result.success(out.heard())
+                "where" -> result.success(out.where())
                 "prepare" -> result.success(out.prepare(call.argument<Int>("id")!!, call.argument<Int>("channels")!!, call.argument<ByteArray>("data")!!))
                 "fire" -> result.success(out.fire(call.argument<Int>("id")!!, call.argument<Double>("volume")!!.toFloat()))
                 "awake" -> {

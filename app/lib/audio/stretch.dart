@@ -36,12 +36,14 @@ class Stretcher {
 
   int _sample(int frame, int channel) => frame < 0 || frame >= sound.frames ? 0 : sound.samples[frame * sound.channels + math.min(channel, sound.channels - 1)];
 
-  /// Adds the next samples, [gain] times as loud, to both channels.
-  void render(Float64List left, Float64List right, int from, int to, double speed, double gain) {
+  /// Adds the next samples to both channels, [gain] times as loud, or on the way from there to [gainAfter].
+  void render(Float64List left, Float64List right, int from, int to, double speed, double gain, [double? gainAfter]) {
+    final change = ((gainAfter ?? gain) - gain) / (to - from);
     for (var i = from; i < to; i++) {
       if (_used >= _hop) _next(speed);
-      left[i] += _left[_used] * gain;
-      right[i] += _right[_used] * gain;
+      final now = gain + change * (i - from);
+      left[i] += _left[_used] * now;
+      right[i] += _right[_used] * now;
       _used++;
     }
   }

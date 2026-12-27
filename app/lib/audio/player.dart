@@ -46,8 +46,8 @@ abstract class Player extends ChangeNotifier {
   final Stage stage;
   Timer? _timer;
 
-  /// So much is calculated ahead. Longer than the pauses that drawing the screen can cause.
-  double get ahead => 0.18;
+  /// So many seconds are calculated ahead. Longer than the pauses that drawing the screen can cause.
+  double get ahead => 0.35;
 
   static const _block = 512;
 
@@ -84,7 +84,7 @@ abstract class Player extends ChangeNotifier {
 
   void _fill() {
     final speaker = stage.speaker;
-    for (var i = 0; i < 40 && playing && speaker.written - speaker.heard < ahead * speaker.rate; i++) {
+    for (var i = 0; i < 40 && playing && speaker.written - speaker.taken < (ahead + speaker.cushion) * speaker.rate; i++) {
       final left = Float32List(_block), right = Float32List(_block);
       final more = render(left, right, speaker.written);
       speaker.write(left, right);

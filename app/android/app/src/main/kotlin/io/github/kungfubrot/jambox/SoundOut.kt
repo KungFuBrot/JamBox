@@ -10,6 +10,9 @@ import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioTimestamp
 import android.media.AudioTrack
+import android.os.Handler
+import android.os.Looper
+import android.os.Process
 import java.util.concurrent.LinkedBlockingQueue
 import kotlin.math.max
 import kotlin.math.min
@@ -19,17 +22,24 @@ class SoundOut(private val context: Context, private val onLost: () -> Unit) {
     private companion object {
         const val RATE = 44100
         const val FRAME = 4 // two channels of 16 bits
+        const val FADE = 60L // milliseconds in which Android turns a paused or muted track down
     }
 
     private class Stream(val track: AudioTrack) {
         val waiting = LinkedBlockingQueue<ByteArray>()
         @Volatile var running = true
-        @Volatile var written = 0L
         val stamp = AudioTimestamp()
     }
 
+    /** A single sound. Two tracks take turns, so that a new hit does not cut off the last one, which would click. */
+    private class Shot(val channels: Int, val data: ByteArray) {
+        val tracks = arrayOfNulls<AudioTrack>(2)
+        var turn = 0
+    }
+
     private var stream: Stream? = null
-    private val shots = HashMap<Int, AudioTrack>()
+    private val shots = HashMap<Int, Shot>()
+    private val main = Handler(Looper.getMainLooper())
     private val attributes = AudioAttributes.Builder()
         .setUsage(AudioAttributes.USAGE_MEDIA)
         .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
@@ -67,12 +77,15 @@ class SoundOut(private val context: Context, private val onLost: () -> Unit) {
             .setAudioAttributes(attributes)
             .setAudioFormat(format(AudioFormat.CHANNEL_OUT_STEREO))
             .setTransferMode(AudioTrack.MODE_STREAM)
-            .setBufferSizeInBytes(max(least, RATE * FRAME / 20))
+            // From 100 ms on, Android would choose a way to the loudspeaker with a longer delay.
+            .setBufferSizeInBytes(max(least, RATE / 100 * 9 * FRAME))
             .build()
         val next = Stream(track)
         stream = next
         track.play()
         Thread({
+            // Before everything else, or the sound breaks off while the screen is drawn.
+            Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO)
             while (next.running) {
                 val data = next.waiting.take()
                 var at = 0
@@ -80,31 +93,36 @@ class SoundOut(private val context: Context, private val onLost: () -> Unit) {
                     val count = track.write(data, at, data.size - at)
                     if (count <= 0) break
                     at += count
-                    next.written += count / FRAME
                 }
             }
+            Thread.sleep(FADE)
             track.release()
         }, "sound").start()
     }
 
-    /** Adds sound and returns how many frames have been heard since [start]. */
-    fun write(data: ByteArray): Long {
-        val now = stream ?: return 0
-        now.waiting.add(data)
-        return heard(now)
+    /** Adds sound and returns the same as [where]. */
+    fun write(data: ByteArray): LongArray? {
+        stream?.waiting?.add(data)
+        return where()
     }
 
-    fun heard(): Long = stream?.let { heard(it) } ?: 0
-
-    private fun heard(s: Stream): Long = try {
-        if (s.track.getTimestamp(s.stamp) && s.stamp.framePosition > 0) {
-            val since = (System.nanoTime() - s.stamp.nanoTime) * RATE / 1_000_000_000L
-            min(s.written, s.stamp.framePosition + since)
-        } else {
-            s.track.playbackHeadPosition.toLong() and 0xffffffffL
+    /**
+     * Since [start]: frames heard, frames Android has fetched, and how often it found nothing to fetch. Then the
+     * frames that fit into the track. The sound has a long way from fetched to heard, over Bluetooth even longer.
+     */
+    fun where(): LongArray? {
+        val s = stream ?: return null
+        return try {
+            val taken = s.track.playbackHeadPosition.toLong() and 0xffffffffL
+            val heard = if (s.track.getTimestamp(s.stamp) && s.stamp.framePosition > 0) {
+                min(taken, s.stamp.framePosition + (System.nanoTime() - s.stamp.nanoTime) * RATE / 1_000_000_000L)
+            } else {
+                taken
+            }
+            longArrayOf(heard, taken, s.track.underrunCount.toLong(), s.track.bufferSizeInFrames.toLong())
+        } catch (_: IllegalStateException) {
+            null
         }
-    } catch (_: IllegalStateException) {
-        0
     }
 
     private fun end() {
@@ -113,7 +131,6 @@ class SoundOut(private val context: Context, private val onLost: () -> Unit) {
         old.running = false
         try {
             old.track.pause()
-            old.track.flush()
         } catch (_: IllegalStateException) {
             // Already gone.
         }
@@ -130,20 +147,42 @@ class SoundOut(private val context: Context, private val onLost: () -> Unit) {
 
     /** Loads a sound of one or two channels, so that [fire] can play it at once. */
     fun prepare(id: Int, channels: Int, data: ByteArray) {
-        shots.remove(id)?.release()
-        val track = AudioTrack.Builder()
-            .setAudioAttributes(attributes)
-            .setAudioFormat(format(if (channels == 2) AudioFormat.CHANNEL_OUT_STEREO else AudioFormat.CHANNEL_OUT_MONO))
-            .setTransferMode(AudioTrack.MODE_STATIC)
-            .setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY)
-            .setBufferSizeInBytes(data.size)
-            .build()
-        track.write(data, 0, data.size)
-        shots[id] = track
+        shots.remove(id)?.tracks?.filterNotNull()?.forEach { old ->
+            if (sounds(old)) {
+                old.setVolume(0f)
+                main.postDelayed({ old.release() }, FADE)
+            } else {
+                old.release()
+            }
+        }
+        shots[id] = Shot(channels, data).also { it.tracks[0] = load(it) }
     }
 
+    /** Null if Android has no track left. */
+    private fun load(shot: Shot): AudioTrack? = try {
+        AudioTrack.Builder()
+            .setAudioAttributes(attributes)
+            .setAudioFormat(format(if (shot.channels == 2) AudioFormat.CHANNEL_OUT_STEREO else AudioFormat.CHANNEL_OUT_MONO))
+            .setTransferMode(AudioTrack.MODE_STATIC)
+            .setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY)
+            .setBufferSizeInBytes(shot.data.size)
+            .build()
+            .also { it.write(shot.data, 0, shot.data.size) }
+    } catch (_: UnsupportedOperationException) {
+        null
+    }
+
+    /** A track counts as playing until it is stopped, even if all of it has been played. */
+    private fun sounds(track: AudioTrack) = track.playState == AudioTrack.PLAYSTATE_PLAYING && track.playbackHeadPosition < track.bufferSizeInFrames
+
     fun fire(id: Int, volume: Float) {
-        val track = shots[id] ?: return
+        val shot = shots[id] ?: return
+        val last = shot.tracks[shot.turn]
+        if (last != null && sounds(last)) {
+            last.setVolume(0f)
+            shot.turn = 1 - shot.turn
+        }
+        val track = shot.tracks[shot.turn] ?: load(shot)?.also { shot.tracks[shot.turn] = it } ?: last ?: return
         if (track.playState != AudioTrack.PLAYSTATE_STOPPED) track.stop()
         track.reloadStaticData()
         track.setVolume(volume.coerceIn(0f, 1f))
@@ -152,7 +191,7 @@ class SoundOut(private val context: Context, private val onLost: () -> Unit) {
 
     fun release() {
         stop()
-        shots.values.forEach { it.release() }
+        shots.values.forEach { shot -> shot.tracks.forEach { it?.release() } }
         shots.clear()
     }
 }

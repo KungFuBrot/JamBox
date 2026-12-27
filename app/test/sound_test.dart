@@ -212,6 +212,48 @@ void main() {
     }
   });
 
+  test('pads on top of a beat do not overload the loudspeaker', () {
+    for (final ready in [grooves.first, programmed.firstWhere((b) => b.name == 'Acid')]) {
+      final player = BeatPlayer(Stage(SilentSpeaker()))..beat = ready.copy(), sound = player.toSound(2);
+      final out = [for (var i = 0; i < sound.length; i += 2) sound[i] * Speaker.steadyLevel], perBeat = soundRate * 60 / ready.bpm;
+      for (var beat = 0; (beat + 2) * perBeat < out.length; beat++) {
+        final hit = ready.kit.take(beat.isEven ? Drum.kick : Drum.snare, 0.9)!, at = (beat * perBeat).round();
+        for (var i = 0; i < hit.length && at + i < out.length; i++) {
+          out[at + i] += hit.left[i] / 32768 * Kit.gain(0.9) * Speaker.singleLevel;
+        }
+      }
+      expect(out.where((v) => v.abs() > 1).length / out.length, lessThan(0.0002), reason: ready.name);
+    }
+  });
+
+  test('a volume moved while playing does not click', () {
+    /// The largest corner in the sound, compared with the usual ones, when [change] happens between two pieces.
+    double corner(void Function() begin, bool Function(Float32List, Float32List, int) render, void Function() change) {
+      begin();
+      final out = <double>[];
+      for (var at = 0; at < 40 * 512; at += 512) {
+        if (at == 30 * 512) change();
+        final l = Float32List(512), r = Float32List(512);
+        render(l, r, at);
+        out.addAll(l);
+      }
+      double steepest(int from, int to) => [for (var i = from; i < to; i++) (out[i] - out[i - 1]).abs()].reduce(math.max);
+      return steepest(30 * 512 - 2, 30 * 512 + 3) / steepest(20 * 512, 30 * 512 - 2);
+    }
+
+    final tone = Int16List.fromList([for (var i = 0; i < soundRate; i++) (20000 * math.cos(2 * math.pi * 86.1328125 * i / soundRate)).round()]);
+    final song = SongPlayer(Stage(SilentSpeaker()))..load(_song());
+    for (final t in song.score!.tracks) {
+      song.setVolume(t, 0);
+    }
+    song.setRecording(Pcm(tone, 1, soundRate));
+    expect(corner(song.begin, song.render, () => song.recordingVolume = 0), lessThan(1.5));
+
+    final beat = BeatPlayer(Stage(SilentSpeaker()))..beat = programmed.firstWhere((b) => b.name == 'Acid').copy();
+    beat.beat.muted.addAll(Drum.values);
+    expect(corner(beat.begin, beat.render, () => beat.beat.bass.muted = true), lessThan(1.5));
+  });
+
   test('beats survive being stored', () {
     expect({for (final g in grooves) g.name}.length, grooves.length);
     for (final g in grooves) {

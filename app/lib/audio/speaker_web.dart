@@ -17,6 +17,9 @@ class DeviceSpeaker extends Speaker {
 
   final _playing = <web.AudioBufferSourceNode>[];
   final _shots = <int, web.AudioBuffer>{};
+  final _steady = audioContext.createGain()
+    ..gain.value = Speaker.steadyLevel
+    ..connect(audioContext.destination);
   double? _begin;
 
   @override
@@ -46,20 +49,6 @@ class DeviceSpeaker extends Speaker {
     return buffer;
   }
 
-  void _play(web.AudioBuffer buffer, double at, double volume, {bool keep = true}) {
-    final source = audioContext.createBufferSource()..buffer = buffer;
-    if (volume == 1) {
-      source.connect(audioContext.destination);
-    } else {
-      final gain = audioContext.createGain()..gain.value = volume;
-      source.connect(gain);
-      gain.connect(audioContext.destination);
-    }
-    source.start(at);
-    if (!keep) return;
-    _playing.add(source);
-    if (_playing.length > 200) _playing.removeRange(0, 100);
-  }
 
   @override
   void write(Float32List left, Float32List right) {
@@ -67,20 +56,30 @@ class DeviceSpeaker extends Speaker {
     var begin = _begin ??= now + 0.04;
     var at = begin + written / rate;
     if (at < now + 0.005) {
-      // Too late: the page was busy. Everything after moves back.
+      // Too late: the page was busy. Everything after moves back, and from now on more is kept ready.
+      cushion = math.min(cushion + 0.05, 0.3);
       begin = _begin = begin + now + 0.03 - at;
       at = now + 0.03;
     }
-    _play(_buffer([left, right]), at, 1);
+    _playing.add(
+      audioContext.createBufferSource()
+        ..buffer = _buffer([left, right])
+        ..connect(_steady)
+        ..start(at),
+    );
+    if (_playing.length > 200) _playing.removeRange(0, 100);
     written += left.length;
   }
 
-  @override
-  double get heard {
+  double _until(double time) {
     final begin = _begin;
-    if (begin == null) return 0;
-    return ((audioContext.currentTime - audioContext.baseLatency - begin) * rate).clamp(0, math.max(0, written)).toDouble();
+    return begin == null ? 0 : ((time - begin) * rate).clamp(0, math.max(0, written)).toDouble();
   }
+
+  @override
+  double get heard => _until(audioContext.currentTime - audioContext.baseLatency);
+  @override
+  double get taken => _until(audioContext.currentTime);
 
   @override
   void prepare(int id, Float32List left, [Float32List? right]) => _shots[id] = _buffer([left, ?right]);
@@ -89,7 +88,14 @@ class DeviceSpeaker extends Speaker {
   void fire(int id, double volume) {
     audioContext.resume();
     final shot = _shots[id];
-    if (shot != null) _play(shot, 0, volume, keep: false);
+    if (shot == null) return;
+    final gain = audioContext.createGain()
+      ..gain.value = volume * Speaker.singleLevel
+      ..connect(audioContext.destination);
+    audioContext.createBufferSource()
+      ..buffer = shot
+      ..connect(gain)
+      ..start();
   }
 
   @override

@@ -29,9 +29,9 @@ class BeatPlayer extends Player {
   int _current = 0;
   double _until = 0;
 
-  /// Pressing keys should be heard quickly.
+  /// Shorter than for songs, because changes to the beat should be heard soon.
   @override
-  double get ahead => 0.1;
+  double get ahead => 0.25;
 
   @override
   void begin() {
@@ -41,6 +41,7 @@ class BeatPlayer extends Player {
     _until = 0;
     _drums.clear();
     _bass.clear();
+    _bassVolume = null;
     _slides = false;
     _quarters = 0;
     _glue.clear();
@@ -50,8 +51,8 @@ class BeatPlayer extends Player {
   }
 
   /// Unpacks the recordings the beat needs. Takes a moment, so it is good to have it done before playing.
-  void prepare() {
-    for (final drum in Drum.values) {
+  void prepare([List<Drum> drums = Drum.values]) {
+    for (final drum in drums) {
       if (beat.patterns.any((p) => p.steps[drum]!.any((h) => h != Hit.none))) beat.kit.prepare(drum);
     }
   }
@@ -67,6 +68,8 @@ class BeatPlayer extends Player {
 
   /// How much has been played since the beginning, for the filter that moves by itself.
   double _quarters = 0;
+
+  double? _bassVolume;
 
   double get _perBeat => stage.speaker.rate * 60 / beat.bpm;
 
@@ -125,11 +128,14 @@ class BeatPlayer extends Player {
       ..pumpFrames = 0.62 * _perBeat
       ..render(out);
     _quarters += left.length / _perBeat;
-    final volume = settings.muted ? 0.0 : settings.volume;
+    // Reached softly, so that nothing crackles while a finger moves it.
+    final to = settings.muted ? 0.0 : settings.volume, from = _bassVolume ?? to;
     for (var i = 0; i < out.length; i++) {
-      left[i] += out[i] * volume;
-      right[i] += out[i] * volume;
+      final v = out[i] * (from + (to - from) * i / out.length);
+      left[i] += v;
+      right[i] += v;
     }
+    _bassVolume = to;
   }
 
   void _advance() {

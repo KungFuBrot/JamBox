@@ -35,6 +35,9 @@ class _Line {
   final voices = <StringVoice>[];
   int next = 0;
 
+  /// How loud it was at the end of the last piece.
+  double? volume;
+
   void seek(double second) {
     for (final v in voices) {
       v.stop();
@@ -74,6 +77,7 @@ class SongPlayer extends Player {
     notifyListeners();
   }
 
+  double? _recordingBefore;
   double _recordingVolume = 1, _clickVolume = 0, _speed = 1;
   double get recordingVolume => _recordingVolume;
   set recordingVolume(double v) => _change(() => _recordingVolume = v);
@@ -293,11 +297,13 @@ class SongPlayer extends Player {
       drums(_drumEvents, (_drumTrack == null ? 1 : volumeOf(_drumTrack!)) * 0.8);
       drums(_clicks, _clickVolume);
       drums(_beatEvents, 0.8);
-      if (_recordingVolume > 0) {
-        _stretcher?.render(l, r, from, from + frames, _speed, _recordingVolume * 0.9);
+      final before = _recordingBefore ?? _recordingVolume;
+      if (before > 0 || _recordingVolume > 0) {
+        _stretcher?.render(l, r, from, from + frames, _speed, before * 0.9, _recordingVolume * 0.9);
       } else {
         _stretcher?.seek(until);
       }
+      _recordingBefore = _recordingVolume;
       _second = until;
       from += frames;
     }
@@ -352,11 +358,16 @@ class SongPlayer extends Player {
       }
       line.voices.add(voice);
     }
-    if (line.voices.length > 24) line.voices.removeRange(0, line.voices.length - 24);
+    for (var k = 0; k < line.voices.length - 24; k++) {
+      line.voices[k].stop();
+    }
     return last + 1;
   }
 
   void _sound(_Line line, double volume, Float64List left, Float64List right, Float64List wet, int from, int to, int index) {
+    // Changes are reached softly, so that nothing crackles while a finger moves the slider.
+    final before = line.volume ?? volume, change = (volume - before) / (to - from);
+    line.volume = volume;
     if (line.voices.isEmpty && line.amp == null && line.body == null) return;
     final bus = Float64List(left.length);
     for (final v in line.voices) {
@@ -368,14 +379,15 @@ class SongPlayer extends Player {
     final amp = line.amp, body = line.body;
     // The first in the middle, the others beside it.
     final pan = _lines.length < 2 || line.track.isBass ? 0.0 : const [0.0, 0.35, -0.35, 0.55, -0.55, 0.2, -0.2][index % 7];
-    final a = volume * 0.62 * (1 - math.max(0, pan)), b = volume * 0.62 * (1 + math.min(0, pan)), room = line.track.isBass ? 0.02 : 0.1;
+    final a = 0.62 * (1 - math.max(0, pan)), b = 0.62 * (1 + math.min(0, pan)), room = line.track.isBass ? 0.02 : 0.1;
     for (var i = from; i < to; i++) {
       var v = bus[i];
       if (amp != null) v = amp(v);
       if (body != null) v = body(v);
+      v *= before + change * (i - from);
       left[i] += v * a;
       right[i] += v * b;
-      wet[i] += v * volume * room;
+      wet[i] += v * room;
     }
   }
 

@@ -9,7 +9,7 @@ import 'look.dart';
 import 'texts.dart';
 
 /// Must match `version` in pubspec.yaml; a test checks that.
-const appVersion = '1.1.0';
+const appVersion = '1.1.1';
 
 const repoUrl = 'https://github.com/KungFuBrot/JamBox';
 const appSite = 'https://kungfubrot.github.io/JamBox/';

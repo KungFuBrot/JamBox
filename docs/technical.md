@@ -45,7 +45,9 @@ The recordings (CC BY 4.0) are not part of this repository. The tool explains th
 
 ## Playing
 
-Everything is calculated in blocks of 512 frames, 0.18 s ahead, on the main thread: plucked strings after Karplus and Strong, drums, and the recording, stretched with WSOLA. The loudspeaker reports what has been heard; from that the cursor follows. On Android a thread feeds an `AudioTrack`; pads have tracks of their own for short delays. In the browser it is Web Audio.
+Everything is calculated in blocks of 512 frames on the main thread, 0.25 s ahead for beats and 0.35 s for songs: plucked strings after Karplus and Strong, drums, and the recording, stretched with WSOLA. The loudspeaker reports what has been heard; from that the cursor follows. On Android a thread feeds an `AudioTrack`; pads have tracks of their own for short delays. In the browser it is Web Audio.
+
+"Ahead" counts from what the device has fetched, not from what is heard: between the two lie 40 to 150 ms, over Bluetooth more than 200. Until 1.1.0 the app counted from what is heard, so on many phones nothing was left in reserve and the sound crackled. If a phone runs dry all the same, it reports that and the app keeps more ready. `test/phone_test.dart` plays against a phone with such delays.
 
 ### Drums
 
