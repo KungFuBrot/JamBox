@@ -74,6 +74,9 @@ class BassSynth {
   void clear() {
     _events.clear();
     _held = _on = _accent = false;
+    _p1 = 0;
+    _p2 = 0.37;
+    _p3 = 0.71;
     _amp = _env = _strength = _s1 = _s2 = _s3 = _s4 = _dcIn = _dcOut = 0;
     _duck = 1;
     _since = 1e9;

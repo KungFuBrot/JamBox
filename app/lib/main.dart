@@ -28,10 +28,13 @@ Future<void> main() async {
     yield LicenseEntryWithLineBreaks(['Basic Pitch'], await rootBundle.loadString('assets/licenses/basic-pitch.txt'));
     yield LicenseEntryWithLineBreaks(['Roboto'], await rootBundle.loadString('assets/fonts/LICENSE.txt'));
     yield LicenseEntryWithLineBreaks(['Drum recordings and beats'], await rootBundle.loadString('assets/licenses/drums.txt'));
+    yield LicenseEntryWithLineBreaks(['Meta Steel Guitar'], await rootBundle.loadString('assets/licenses/guitar.txt'));
   });
   final library = Library(device: Device(), speaker: Speaker(), deviceLang: () => WidgetsBinding.instance.platformDispatcher.locale.languageCode == 'de' ? Lang.de : Lang.en);
   await library.open();
-  unawaited(library.openKits((asset) async => Uint8List.sublistView(await rootBundle.load(asset))));
+  Future<Uint8List> read(String asset) async => Uint8List.sublistView(await rootBundle.load(asset));
+  unawaited(library.openKits(read));
+  unawaited(library.openGuitar(read));
   runApp(JamBoxApp(library: library));
 }
 

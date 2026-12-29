@@ -39,5 +39,6 @@ What it is meant to be: [docs/SPEC.md](docs/SPEC.md). How it works, how well it 
 
 - **Drums:** [Virtuosity Drums](https://github.com/sfzinstruments/virtuosity_drums), [Big Rusty Drums](https://github.com/sfzinstruments/karoryfer.big-rusty-drums) and [VCSL](https://github.com/sgossner/VCSL) (CC0), [808](https://archive.org/details/808_variations) by Chris Beckstrom (CC BY 4.0)
 - **Played beats:** [Groove MIDI Dataset](https://magenta.tensorflow.org/datasets/groove) by Google (CC BY 4.0), adapted
+- **Steel-string guitar:** [Meta Steel Guitar](https://github.com/facebookincubator/Meta-open-sound/tree/main/systems/instruments/meta-steel-guitar) from Meta Open Sound (CC0 1.0), trimmed, tuned and resampled
 - **Single notes:** [Basic Pitch](https://github.com/spotify/basic-pitch) by Spotify (Apache 2.0)
-- Font: Roboto (Apache 2.0). The bass, the guitar and other instruments of songs are calculated, all starter songs are in the public domain.
+- Font: Roboto (Apache 2.0). The bass and other melodic instruments are synthesised. All starter songs are in the public domain.

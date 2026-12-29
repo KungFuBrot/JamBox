@@ -13,6 +13,7 @@ import 'analysis/signal.dart';
 import 'audio/bass.dart';
 import 'audio/beat_player.dart';
 import 'audio/drums.dart';
+import 'audio/guitar.dart';
 import 'audio/player.dart';
 import 'audio/song_player.dart';
 import 'audio/speaker.dart';
@@ -238,14 +239,23 @@ class Library extends ChangeNotifier {
     stage.speaker.fire(id, bass.volume.clamp(0, 1).toDouble());
   }
 
+  /// The string model also works if the recordings are still loading or unavailable.
+  Future<void> openGuitar(Future<Uint8List> Function(String asset) read) async {
+    try {
+      player.guitar = await SteelGuitar.load(await read(SteelGuitar.asset));
+    } on Object catch (e) {
+      debugPrint('${SteelGuitar.asset}: $e');
+    }
+  }
+
   /// Lets a grip sound, from the lowest to the highest string.
   void strum(List<int?> pitches) {
     const id = 100, seconds = 3;
-    final out = Float64List(soundRate * seconds), body = Body();
+    final out = Float64List(soundRate * seconds), guitar = player.guitar, body = guitar == null ? Body() : null;
     for (final (i, p) in [for (final p in pitches) ?p].indexed) {
-      StringVoice(i, i, Tone.steel, p.toDouble(), 0.8, frames: soundRate * seconds).render(out, i * 900, out.length);
+      StringVoice(i, i, Tone.steel, p.toDouble(), 0.8, guitar: guitar, frames: out.length).render(out, i * 900, out.length);
     }
-    stage.speaker.prepare(id, Float32List.fromList([for (final (i, v) in out.indexed) (body(v) * 0.42 * math.min(1, (out.length - i) / 4000)).clamp(-1.0, 1.0)]));
+    stage.speaker.prepare(id, Float32List.fromList([for (final (i, v) in out.indexed) ((body?.call(v) ?? v) * 0.42 * math.min(1, (out.length - i) / 4000)).clamp(-1.0, 1.0)]));
     stage.speaker.fire(id, 1);
   }
 

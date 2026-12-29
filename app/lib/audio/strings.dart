@@ -1,11 +1,11 @@
-/// Sounds like plucked strings, calculated after Karplus and Strong: a short noise runs round and round in a
-/// loop as long as one swing of the string, and gets duller each time.
+/// Recorded steel strings and synthesised instruments. The plucked string model follows Karplus and Strong.
 library;
 
 import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'drums.dart';
+import 'guitar.dart';
 
 /// How an instrument sounds.
 class Tone {
@@ -44,11 +44,16 @@ class Tone {
 
 /// One sounding note.
 class StringVoice {
-  StringVoice(this.key, this.group, Tone tone, double pitch, double velocity, {required this.frames, bool muted = false, bool dead = false, bool harmonic = false, bool soft = false, this.bend = 0, this.vibrato = false})
+  StringVoice(this.key, this.group, Tone tone, double pitch, double velocity, {required this.frames, SteelGuitar? guitar, bool muted = false, bool dead = false, bool harmonic = false, bool soft = false, this.bend = 0, this.vibrato = false})
     : _held = tone.held,
       _gain = tone.gain * (0.25 + 0.75 * velocity) {
     frequency = 440 * math.pow(2, (pitch - 69) / 12).toDouble();
     if (_held) return;
+    // Keep the model for articulations for which there is no recording.
+    if (guitar != null && !dead && !muted && !harmonic && pitch >= 34 && pitch <= 88) {
+      _recording = guitar.pluck(pitch, soft ? 0 : velocity);
+      return;
+    }
     final ring = dead ? 0.05 : (muted ? 0.22 : tone.ring * math.pow(196 / frequency, 0.35).toDouble());
     _damp = (dead || muted ? 0.75 : tone.dull) * 0.62;
     final period = soundRate / frequency;
@@ -94,6 +99,7 @@ class StringVoice {
   final bool vibrato, _held;
 
   final double _gain;
+  GuitarNote? _recording;
   double _loss = 1, _damp = 0.3;
   late final Float64List _line;
   int _write = 0, _age = 0;
@@ -103,7 +109,7 @@ class StringVoice {
   double glideTo = 1;
   double _glide = 1;
 
-  bool get done => _release < 0.001;
+  bool get done => _release < 0.001 || (_recording?.done ?? false);
   int get age => _age;
   void stop() => frames = math.min(frames, _age);
 
@@ -120,7 +126,7 @@ class StringVoice {
         if (glideTo != 1 && left < soundRate * 0.09) _glide += (glideTo - _glide) * 0.0012;
         ratio = math.pow(2, semitones / 12) * _glide;
       }
-      final v = _held ? _organ(ratio) : _string(ratio);
+      final v = _recording?.next(ratio) ?? (_held ? _organ(ratio) : _string(ratio));
       if (_age >= frames) _release *= _held ? 0.9985 : 0.9975;
       _age++;
       out[i] += v * _gain * _release;

@@ -13,6 +13,7 @@
 | `.github/workflows/publish.yml` | tests, builds and publishes the website after every push to `main` |
 | `scripts/export_model.py` | turns Basic Pitch's `nmp.onnx` into `app/assets/notes.bin` |
 | `scripts/make_kits.py` | mixes the drum kits in `app/assets/kits` from the free recordings |
+| `scripts/make_guitar.py` | builds `steel.kit` from the Meta Steel Guitar recordings |
 | `scripts/make_grooves.py` | takes the played beats from the Groove MIDI Dataset |
 | `app/tool/render_test.dart` | writes all ready-made beats as WAV files, to listen and measure |
 | `scripts/make_fixtures.py` | writes the Guitar Pro files for the tests |
@@ -45,9 +46,15 @@ The recordings (CC BY 4.0) are not part of this repository. The tool explains th
 
 ## Playing
 
-Everything is calculated in blocks of 512 frames on the main thread, 0.25 s ahead for beats and 0.35 s for songs: plucked strings after Karplus and Strong, drums, and the recording, stretched with WSOLA. The loudspeaker reports what has been heard; from that the cursor follows. On Android a thread feeds an `AudioTrack`; pads have tracks of their own for short delays. In the browser it is Web Audio.
+Audio is mixed in blocks of 512 frames on the main thread, 0.25 s ahead for beats and 0.35 s for songs. WSOLA stretches imported recordings. The cursor follows what the loudspeaker reports as heard. On Android a thread feeds an `AudioTrack` and pads have tracks of their own for short delays. The browser uses Web Audio.
 
 "Ahead" counts from what the device has fetched, not from what is heard: between the two lie 40 to 150 ms, over Bluetooth more than 200. Until 1.1.0 the app counted from what is heard, so on many phones nothing was left in reserve and the sound crackled. If a phone runs dry all the same, it reports that and the app keeps more ready. `test/phone_test.dart` plays against a phone with such delays.
+
+### Guitar
+
+Chord previews and General MIDI program 25 share 16 notes at three strengths, packed like the drums in mono at 22050 Hz. `guitar.dart` shifts the nearest recording to the wanted pitch, including bends, slides and vibrato. The Karplus–Strong model in `strings.dart` plays muted, dead and harmonic notes, pitches outside MIDI 34–88 and songs started before the recordings are ready.
+
+Run `flutter test --platform chrome test/guitar_test.dart` to check tuning, levels and preview in the browser.
 
 ### Drums
 
