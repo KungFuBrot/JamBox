@@ -212,7 +212,7 @@ class SongPlayer extends Player {
 
   final _drums = DrumMixer(), _marks = Moments<(int, double, double)>();
   (int, double, double)? _reached;
-  final _room = Room();
+  late Room _room;
 
   @override
   void begin() {
@@ -229,6 +229,8 @@ class SongPlayer extends Player {
     for (final l in _lines) {
       l.begin(guitar);
     }
+    // A restart discards the old position's tail. A continuous loop keeps it.
+    _room = Room();
     _drums.clear();
     _marks.clear();
     _reached = null;

@@ -157,6 +157,16 @@ void main() {
     }
   });
 
+  test('jumping into a rest leaves no reverb from the previous position', () {
+    final speaker = SilentSpeaker(), player = SongPlayer(Stage(speaker))..load(_song());
+    final chord = _run(player, speaker, 0.7).left;
+    expect(chord.any((v) => v.abs() > 0.05), isTrue);
+    // At 120 bpm, the next eighth note after quarter 2.1 is still 200 ms away.
+    player.seek(2.1);
+    final rest = _run(player, speaker, 0.15).left;
+    expect(rest.fold(0.0, (peak, v) => math.max(peak, v.abs())), 0);
+  });
+
   test('counting in delays the song by one bar', () {
     final speaker = SilentSpeaker(), player = SongPlayer(Stage(speaker))
       ..load(_song())
