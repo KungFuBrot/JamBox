@@ -17,6 +17,7 @@ import 'package:jambox/music/accompany.dart';
 import 'package:jambox/music/beat.dart';
 import 'package:jambox/music/chords.dart';
 import 'package:jambox/music/score.dart';
+import 'package:jambox/music/techno.dart';
 
 import 'kits.dart';
 import 'pitch.dart';
@@ -201,6 +202,41 @@ void main() {
     final middle = (levels.values.toList()..sort())[levels.length ~/ 2];
     for (final MapEntry(:key, :value) in levels.entries) {
       expect(value, closeTo(middle, 6), reason: '$key: $levels');
+    }
+  });
+
+  test('random techno always has its bass drum and a bass, and never the same beat twice', () {
+    final seen = <String>{};
+    for (var number = 1; number <= 2000; number++) {
+      final beat = randomTechno(number), json = beat.toJson();
+      expect(randomTechno(number).toJson(), json, reason: 'the number decides');
+      expect(Beat.fromJson(json).toJson(), json);
+      for (final p in beat.patterns) {
+        expect(p.hasBass, isTrue, reason: beat.name);
+        expect([p.steps[Drum.kick]![0], p.steps[Drum.kick]![4]], everyElement(Hit.accent), reason: beat.name);
+        for (var i = 0; i < p.length; i++) {
+          expect(p.steps[Drum.hat]![i] != Hit.none && p.steps[Drum.openHat]![i] != Hit.none, isFalse, reason: '${beat.name}: the closed hat cuts off the open one');
+        }
+      }
+      expect(beat.patterns[0].bass, isNot(beat.patterns[1].bass), reason: beat.name);
+      seen.add('${{...json}..remove('name')}');
+    }
+    expect(seen.length, 2000);
+  });
+
+  test('random techno is about as loud as the ready-made beats and does not crack', () {
+    double level(Beat beat) {
+      final x = (BeatPlayer(Stage(SilentSpeaker()))
+            ..beat = beat
+            ..wholeChain = true)
+          .toSound(1);
+      expect(x.fold(0.0, (a, v) => math.max(a, v.abs())), inInclusiveRange(0.5, 1), reason: beat.name);
+      return 10 * math.log(x.fold(0.0, (a, v) => a + v * v) / x.length) / math.ln10;
+    }
+
+    final example = level(programmed.firstWhere((b) => b.name == 'Techno'));
+    for (var number = 1; number <= 24; number++) {
+      expect(level(randomTechno(number)), closeTo(example, 4), reason: 'number $number');
     }
   });
 

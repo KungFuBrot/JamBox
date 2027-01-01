@@ -14,7 +14,7 @@
 
 ## What it does
 
-- **Beats:** seven kits with twelve drums each, almost all of them real recordings, and 36 ready-made beats, 23 of them played by real drummers and the rest for techno, acid, house, trap and more. Sixteen steps or triplets, pads to play and record. Beats can be kept as WAV files.
+- **Beats:** seven kits with twelve drums each, almost all of them real recordings, and 36 ready-made beats, 23 of them played by real drummers and the rest for techno, acid, house, trap and more. Random techno: every tap rolls a new beat with a bass line. Sixteen steps or triplets, pads to play and record. Beats can be kept as WAV files.
 - **Bass for techno and more:** a synthesiser with four sounds, notes on a grid, accents, slides, a filter that moves by itself, and pumping along with the bass drum.
 - **Choir:** real singers for chords, short or held: women, men or both, in a hall as large as you like.
 - **Songs from recordings:** MP3, M4A, WAV and more. JamBox finds beat, bars and chords and makes an accompaniment for the guitar. If only one guitar plays, it also writes down the single notes.
