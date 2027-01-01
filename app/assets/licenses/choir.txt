@@ -1,0 +1,10 @@
+Choir
+
+Choir samples derived from VocalSet (Wilkins, Seetharaman, Wahl, Pardo 2018), CC BY 4.0, https://doi.org/10.5281/zenodo.1442513
+epic-choir by thepok, https://github.com/thepok/epic-choir
+CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+
+Changed: 24 notes selected, shortened, evened out, looped and resampled.
+
+Julia Wilkins, Prem Seetharaman, Alison Wahl, Bryan Pardo: "VocalSet: A Singing Voice Dataset", ISMIR 2018.
+No endorsement by the authors is implied.

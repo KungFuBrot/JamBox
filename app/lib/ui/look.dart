@@ -17,6 +17,7 @@ abstract final class Palette {
   static const grid = Color(0xFF262B36);
   static const contra = Color(0xFFFF6B5E);
   static const bass = Color(0xFFB79CFF);
+  static const choir = Color(0xFF6FD9BE);
 
   /// The four beats of a bar, as on the drum computers of the eighties.
   static const beats = [Color(0xFFF4604F), Color(0xFFFF9D42), Color(0xFFF7D154), Color(0xFFEEF0F6)];

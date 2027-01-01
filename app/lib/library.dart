@@ -12,6 +12,7 @@ import 'analysis/recording.dart';
 import 'analysis/signal.dart';
 import 'audio/bass.dart';
 import 'audio/beat_player.dart';
+import 'audio/choir.dart';
 import 'audio/drums.dart';
 import 'audio/guitar.dart';
 import 'audio/player.dart';
@@ -237,6 +238,25 @@ class Library extends ChangeNotifier {
     final bass = beat.bass;
     stage.speaker.prepare(id, BassSynth.note(bass.sound, (bass.root + note).toDouble(), cutoff: bass.cutoff, resonance: bass.resonance, accent: accent));
     stage.speaker.fire(id, bass.volume.clamp(0, 1).toDouble());
+  }
+
+  /// Plays a chord of the choir, in semitones above its root.
+  void hearChoir(List<int> notes) {
+    if (!ChoirSynth.isReady || notes.isEmpty) return;
+    const id = 102;
+    final choir = beat.choir;
+    final (left, right) = ChoirSynth.chord(choir.sound, [for (final n in notes) (beat.choirRoot + n).toDouble()], cutoff: choir.cutoff, hall: choir.hall);
+    stage.speaker.prepare(id, left, right);
+    stage.speaker.fire(id, choir.volume.clamp(0, 1).toDouble());
+  }
+
+  Future<void> openChoir(Future<Uint8List> Function(String asset) read) async {
+    if (ChoirSynth.isReady) return;
+    try {
+      await ChoirSynth.open(await read(ChoirSynth.asset));
+    } on Object catch (e) {
+      debugPrint('${ChoirSynth.asset}: $e');
+    }
   }
 
   /// The string model also works if the recordings are still loading or unavailable.

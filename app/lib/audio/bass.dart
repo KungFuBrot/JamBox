@@ -40,14 +40,35 @@ class _Event {
 
 enum _Kind { strike, glide, release, duck }
 
+/// Makes way for the bass drum and comes back, as if a compressor were listening to it.
+class Pump {
+  /// How much, from 0 to 1, and for how many frames.
+  double amount = 0, frames = 10000;
+  double _level = 1, _since = 1e9;
+  static final _speed = 1 - math.exp(-1 / (0.0018 * soundRate));
+
+  void hit() => _since = 0;
+
+  void clear() {
+    _level = 1;
+    _since = 1e9;
+  }
+
+  /// How loud the next frame may be.
+  double next() {
+    _since++;
+    final way = amount == 0 || _since >= frames ? 1.0 : 1 - amount * (1 - _since / frames) * (1 - 0.25 * _since / frames);
+    return _level += (way - _level) * _speed;
+  }
+}
+
 class BassSynth {
   BassSound sound = BassSound.acid;
 
   /// From 0 to 1: how open the filter is, and how much it whistles.
   double cutoff = 0.4, resonance = 0.5;
 
-  /// How much the bass makes way for the bass drum, from 0 to 1, and for how many frames.
-  double pump = 0, pumpFrames = 10000;
+  final pump = Pump();
 
   final _events = <_Event>[];
 
@@ -78,8 +99,7 @@ class BassSynth {
     _p2 = 0.37;
     _p3 = 0.71;
     _amp = _env = _strength = _s1 = _s2 = _s3 = _s4 = _dcIn = _dcOut = 0;
-    _duck = 1;
-    _since = 1e9;
+    pump.clear();
     _open = _bite = null;
   }
 
@@ -88,7 +108,6 @@ class BassSynth {
   double _pitch = 33, _target = 33, _p1 = 0, _p2 = 0.37, _p3 = 0.71;
   double _amp = 0, _env = 0, _strength = 0;
   double _s1 = 0, _s2 = 0, _s3 = 0, _s4 = 0, _dcIn = 0, _dcOut = 0;
-  double _duck = 1, _since = 1e9;
 
   /// The settings, reached softly, so that nothing crackles while a finger moves them.
   double? _open, _bite;
@@ -119,7 +138,7 @@ class BassSynth {
   /// Adds the next piece to [out].
   void render(Float64List out) {
     final glide = 1 - math.exp(-1 / (0.028 * soundRate)), up = 1 - math.exp(-1 / (0.0012 * soundRate)), down = math.exp(-1 / (0.007 * soundRate));
-    final duckSpeed = 1 - math.exp(-1 / (0.0018 * soundRate)), strengthSpeed = 1 - math.exp(-1 / (0.004 * soundRate));
+    final strengthSpeed = 1 - math.exp(-1 / (0.004 * soundRate));
     final bite = 3.95 * resonance * sound.bite;
     var opened = _open ?? cutoff, bites = _bite ?? bite;
     var next = 0, step = 0.0, g = 0.0, big = 0.0, k = 0.0, norm = 0.0;
@@ -141,16 +160,14 @@ class BassSynth {
           case _Kind.release:
             _on = false;
           case _Kind.duck:
-            _since = 0;
+            pump.hit();
         }
       }
       _pitch += (_target - _pitch) * glide;
       _amp = _on ? _amp + (1 - _amp) * up : _amp * down;
       _strength += ((_accent ? 1.0 : 0.0) - _strength) * strengthSpeed;
       _env *= math.exp(-1 / ((_accent ? 0.6 : 1) * sound.decay * soundRate));
-      _since++;
-      final way = pump == 0 || _since >= pumpFrames ? 1.0 : 1 - pump * (1 - _since / pumpFrames) * (1 - 0.25 * _since / pumpFrames);
-      _duck += (way - _duck) * duckSpeed;
+      final duck = pump.next();
       if (_amp < 1e-5 && !_on) continue;
       if (changed) {
         opened += (cutoff - opened) * 0.03;
@@ -205,7 +222,7 @@ class BassSynth {
       final v = 0.5 * sum * _amp * (1 + 0.3 * _strength);
       _dcOut = v - _dcIn + 0.9968 * _dcOut;
       _dcIn = v;
-      out[i] += _dcOut * sound.level * _duck;
+      out[i] += _dcOut * sound.level * duck;
     }
     _open = opened;
     _bite = bites;

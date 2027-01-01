@@ -7,6 +7,8 @@ Needs numpy, scipy and soundfile. The folder holds (sources and licences: app/as
     brd/   github.com/sfzinstruments/karoryfer.big-rusty-drums
     vcsl/  the claps of github.com/sgossner/VCSL as clap1.wav to clap6.wav
     808/   the folder "tube" of archive.org/details/808_variations
+    sonic/ the folder etc/samples of github.com/sonic-pi-net/sonic-pi
+The kits techno and industrial need only vcsl and sonic.
 Format of the result: app/lib/audio/samples.dart
 """
 import glob
@@ -201,23 +203,23 @@ class Kit:
             **self.extras(),
         )
 
+    def clap(self, *numbers):
+        """A few people: takes on top of each other, not quite together."""
+        x = np.zeros((int(0.8 * RATE), 2))
+        for i, n in enumerate(numbers):
+            c, at = load(f'{self.root}/vcsl/clap{n}.wav'), int([0, 0.007, 0.013][i] * RATE)
+            c = pan(width(c, 0.6), [-0.2, 0.35, -0.5][i])[: len(x) - at]
+            x[at: at + len(c)] += c * [1, 0.7, 0.55][i]
+        return cut(room(eq(x, ('hp', 350), ('peak', 1300, 3, 1), ('high', 7000, 2)), 0.22, 0.28, 5), 0.45)
+
     def extras(self):
         """What does not belong to a drum kit: hands, cowbell and shaker."""
         def perc(folder, name):
             p = lambda mic, folder2: load(glob.glob(f'{self.root}/vd/Samples/perc/{folder2}/{folder}/{name}_{mic}.wav')[0])
             return together((p('Close', 'close'), 1), (p('Overhead', 'oh'), 0.4), (p('Far', 'room'), 0.35))
 
-        def clap(*numbers):
-            # A few people: takes on top of each other, not quite together.
-            x = np.zeros((int(0.8 * RATE), 2))
-            for i, n in enumerate(numbers):
-                c, at = load(f'{self.root}/vcsl/clap{n}.wav'), int([0, 0.007, 0.013][i] * RATE)
-                c = pan(width(c, 0.6), [-0.2, 0.35, -0.5][i])[: len(x) - at]
-                x[at: at + len(c)] += c * [1, 0.7, 0.55][i]
-            return cut(room(eq(x, ('hp', 350), ('peak', 1300, 3, 1), ('high', 7000, 2)), 0.22, 0.28, 5), 0.45)
-
         return dict(
-            clap=[[clap(1, 3, 5), clap(2, 4, 6), clap(5, 1, 4)]],
+            clap=[[self.clap(1, 3, 5), self.clap(2, 4, 6), self.clap(5, 1, 4)]],
             cowbell=[[cut(pan(eq(perc('cowbell', f'Cowbell1_Normal_v{v}_rr{r}'), ('hp', 300)), 0.2), 0.4) for r in (1, 2)] for v in (2, 3)],
             shaker=[[cut(pan(eq(perc('shaker', f'LShaker_Shake1{d}_rr{r}'), ('hp', 1500), ('high', 9000, 2)), -0.35), 0.2, early=0.012, begin=0.5) for d, r in (('D', 1), ('U', 1), ('D', 2), ('U', 2))]],
         )
@@ -370,6 +372,72 @@ class Kit:
             cowbell=e808['cowbell'], shaker=e808['shaker'],
         )
 
+    def sonic(self, name, seconds, *bands, up=1.0, drive=0.0, place=0.0, sides=0.5, fade=0.5):
+        """A free electronic sound from Sonic Pi: [up] raises the pitch, [drive] distorts."""
+        x = load(f'{self.root}/sonic/{name}.flac')
+        x = np.concatenate([x, np.zeros((int(0.02 * RATE), 2))])
+        if up != 1:
+            x = signal.resample_poly(x, 1000, round(1000 * up), axis=0)
+        x = eq(x, *bands)
+        return cut(pan(width(warm(x, drive) if drive else x, sides), place), seconds, fade)
+
+    def techno(self):
+        """Deep and dry, for dark and melodic techno. The bass drum trails a low rumble, as if it stood in a large hall."""
+        s = self.sonic
+
+        def kick():
+            body = s('bd_haus', 0.32, ('peak', 240, -4, 1), sides=0)
+            click = s('elec_soft_kick', 0.05, ('hp', 700), ('high', 4000, 6), sides=0)
+            x = warm(together((body / np.abs(body).max(), 1), (click / np.abs(click).max(), 0.22)), 2.2)
+            # The rumble: a long room without highs, which swells only after the hit.
+            hall = eq(room(x, 1, 0.9, 11, 30, 190), ('lp', 130), ('hp', 34)).mean(1, keepdims=True)[: int(0.44 * RATE)]
+            t = np.arange(len(hall)) / RATE
+            hall = hall / np.abs(hall).max() * np.clip((t - 0.1) / 0.12, 0, 1)[:, None]
+            return cut(eq(together((x, 1), (np.repeat(hall, 2, 1), 0.3)), ('hp', 30), ('peak', 3000, 5, 0.8)), 0.44, 0.3)
+
+        return dict(
+            kick=[[kick()]],
+            snare=[[s('sn_zome', 0.4, ('hp', 130), ('peak', 420, -3, 1), ('high', 6000, 3), drive=1.5)]],
+            clap=[[cut(room(warm(self.clap(1, 3, 5), 2.2), 0.3, 0.5, 12), 0.5), cut(room(warm(self.clap(2, 4, 6), 2.2), 0.3, 0.5, 12), 0.5)]],
+            rim=[[cut(room(s('tbd_perc_tap_2', 0.1, ('hp', 300), drive=1.5, place=-0.2), 0.16, 0.3, 13), 0.25)]],
+            hat=[[s('hat_gem', 0.12, ('hp', 4000), place=0.2)]],
+            openHat=[[s('hat_gump', 0.34, ('hp', 3500), ('peak', 9000, 2, 1), place=0.2)]],
+            lowTom=[[s('elec_fuzz_tom', 0.38, ('hp', 50), ('peak', 90, 2, 1), drive=1.4, place=0.25)]],
+            highTom=[[cut(room(s('elec_bong', 0.34, ('hp', 90), up=0.62, drive=1.5, place=-0.25), 0.14, 0.4, 14), 0.5)]],
+            ride=[[s('ride_tri', 1.1, ('hp', 1800), ('high', 7000, 6), place=-0.3, fade=0.8)]],
+            crash=[[s('drum_splash_hard', 2.4, ('hp', 900), ('high', 8000, 3), up=0.86, place=0.25, fade=0.7)]],
+            cowbell=[[cut(room(s('elec_blip2', 0.18, ('hp', 350), place=0.25), 0.3, 0.6, 15), 0.6)]],
+            shaker=[[s('hat_psych', 0.16, ('hp', 3500), place=-0.35)]],
+        )
+
+    def industrial(self):
+        """Hard, metallic and distorted."""
+        s = self.sonic
+
+        def kick():
+            x = s('bd_tek', 0.26, ('peak', 60, 3, 1), up=0.78, sides=0)
+            x = np.concatenate([x, np.zeros((int(0.1 * RATE), 2))]) / np.abs(x).max()
+            # Folded back instead of only rounded off: that is where the growl comes from. Four times finer, as in tame.
+            y = signal.resample_poly(x, 4, 1, axis=0)
+            growl = signal.resample_poly(np.sin(np.tanh(y * 2.6) * 2.5), 1, 4, axis=0)
+            growl = eq(growl, ('hp', 38), ('peak', 420, -4, 0.8), ('peak', 1800, 5, 0.8), ('lp', 7000))
+            return cut(room(warm(together((warm(x, 2.6), 0.8), (growl, 0.5)), 1.8), 0.08, 0.3, 21), 0.36, 0.4)
+
+        return dict(
+            kick=[[kick()]],
+            snare=[[cut(room(s('sn_dub', 0.28, ('hp', 150), ('peak', 1900, 4, 0.8), drive=3.5), 0.2, 0.4, 22), 0.42)]],
+            clap=[[cut(room(warm(together((self.clap(1, 3, 5), 1), (s('perc_snap', 0.3, ('hp', 500)), 0.25)), 5), 0.25, 0.35, 23), 0.45)]],
+            rim=[[s('elec_tick', 0.05, ('hp', 250), drive=2.5, place=-0.2)]],
+            hat=[[s('hat_raw', 0.14, ('hp', 3000), drive=3, place=0.2)]],
+            openHat=[[s('elec_cymbal', 0.42, ('hp', 2500), ('high', 8000, 4), drive=2.5, place=0.2)]],
+            lowTom=[[cut(eq(s('perc_impact1', 0.9, ('hp', 50), drive=3, place=0.25), ('peak', 104, 2, 1)), 0.6)]],
+            highTom=[[s('perc_impact2', 0.6, ('hp', 110), drive=2.5, place=-0.25)]],
+            ride=[[s('ride_via', 1.0, ('hp', 1500), ('high', 6000, 7), drive=3, place=-0.3, fade=0.8)]],
+            crash=[[s('drum_cymbal_hard', 2.0, ('hp', 700), ('high', 7000, 3), up=0.8, drive=2.5, place=0.25, fade=0.7)]],
+            cowbell=[[s('perc_bell', 0.9, ('hp', 400), drive=2, place=0.25, fade=0.8)]],
+            shaker=[[s('hat_cats', 0.2, ('hp', 3000), drive=2, place=-0.35)]],
+        )
+
 
 # --- the file ---
 
@@ -436,5 +504,5 @@ def save(path, kit, stereo):
 
 if __name__ == '__main__':
     kits, root = Kit(sys.argv[1].replace('\\', '/')), os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    for name in sys.argv[2:] or ['studio', 'rock', 'tr808', 'tr909', 'lofi']:
+    for name in sys.argv[2:] or ['studio', 'rock', 'tr808', 'tr909', 'lofi', 'techno', 'industrial']:
         save(f'{root}/app/assets/kits/{name}.kit', getattr(kits, name)(), name != 'lofi')
