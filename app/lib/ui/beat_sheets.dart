@@ -1,6 +1,7 @@
 /// What opens from below in the drum computer: ready-made beats, volumes, patterns, and the sequence.
 library;
 
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
@@ -11,8 +12,11 @@ import '../audio/wav.dart';
 import '../library.dart';
 import '../music/beat.dart';
 import '../music/grooves.dart';
+import '../music/techno.dart';
 import 'look.dart';
 import 'texts.dart';
+
+final _random = math.Random();
 
 void _open(Library library, Beat beat) {
   final playing = library.beats.playing;
@@ -65,6 +69,16 @@ Future<void> showBeats(BuildContext context, Library library) => showSheet(
                 ),
               const SizedBox(height: 14),
             ],
+            ActionRow(
+              icon: Icons.casino_outlined,
+              title: t('Zufälliger Techno', 'Random techno'),
+              text: t('Jedes Tippen würfelt einen neuen Beat mit Bass', 'Every tap rolls a new beat with a bass line'),
+              onTap: () {
+                _open(library, randomTechno(1 + _random.nextInt(99999)));
+                if (!library.beats.playing) library.beats.play();
+              },
+            ),
+            const SizedBox(height: 14),
             for (final (title, beats) in [(t('Von Schlagzeugern gespielt', 'Played by drummers'), played), (t('Für Drumcomputer', 'For drum machines'), programmed)]) ...[
               Text(title, style: labelText),
               const SizedBox(height: 10),
