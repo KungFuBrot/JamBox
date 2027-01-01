@@ -238,6 +238,25 @@ void main() {
     await _picture(tester, '2d-bass-knobs');
   });
 
+  testWidgets('techno can be rolled again and again, and kept', (tester) async {
+    final app = await _start(tester), names = <String>{};
+    await tester.tap(find.text('Rock').first);
+    await _wait(tester);
+    for (var i = 0; i < 3; i++) {
+      await tester.tap(find.text('Zufälliger Techno'));
+      await _wait(tester);
+      names.add(app.library.beat.name);
+      expect(app.library.beats.playing, isTrue);
+      expect(app.library.beats.wholeChain, isTrue);
+    }
+    expect(names.length, greaterThan(1));
+    await _picture(tester, '3b-random-techno');
+    app.library.stage.silence();
+    await tester.pump(const Duration(seconds: 1));
+    final kept = jsonDecode(utf8.decode(app.device.files['library.json']!))['beat'] as Map<String, Object?>;
+    expect(kept, app.library.beat.toJson());
+  });
+
   testWidgets('beats can be saved and chosen', (tester) async {
     final app = await _start(tester);
     await tester.tap(find.byTooltip('Mehr'));
@@ -252,6 +271,8 @@ void main() {
     await _wait(tester);
     expect(find.text('Deine Beats'), findsOneWidget);
     await _picture(tester, '3-beat-list');
+    await tester.ensureVisible(find.textContaining('House'));
+    await tester.pump();
     await tester.tap(find.textContaining('House'));
     await _wait(tester);
     expect(app.library.beat.name, 'House');

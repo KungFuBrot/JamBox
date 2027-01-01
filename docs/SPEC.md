@@ -10,7 +10,7 @@ For guitarists who want to play along with their own songs, and for making beats
 
 | Area | Content |
 | --- | --- |
-| Beats | Five kits with twelve drums (Studio, Rock, 808, 909, Lo-Fi), 32 ready-made beats, 23 of them played by real drummers. Sixteen steps or triplets, pads, export as WAV |
+| Beats | Five kits with twelve drums (Studio, Rock, 808, 909, Lo-Fi), 32 ready-made beats, 23 of them played by real drummers, and techno beats with a bass line rolled by chance. Sixteen steps or triplets, pads, export as WAV |
 | Bass | Synthesiser with four sounds, accents, slides, a moving filter, pumping along with the bass drum. WAV export follows the same filter motion as playback |
 | Songs from recordings | Beat, bars and chords are recognised and become an accompaniment for the guitar. With a single guitar also the single notes |
 | Songs from files | Guitar Pro 3 to 8, MusicXML, MIDI, with all tracks |

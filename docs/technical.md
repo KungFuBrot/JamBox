@@ -64,6 +64,7 @@ Until 1.0.0 the drums were calculated. They sounded hollow: between 500 and 4000
 - `make_kits.py` mixes close, overhead and room microphones, equalises and compresses. Skins, clicks and claps of the 909 are still calculated, no recording with a clear licence was found; its cymbals are recordings in six bits, as in the original.
 - `make_grooves.py` looks for two bars that are typical of a performance and fit the grid, for a variation and for a fill. For every hit it keeps strength and timing. Changing a step in the app drops what was played there.
 - Steps set by hand sound a little uneven in the acoustic kits, always in the same way, and exact in the 808 and 909.
+- Random techno (`techno.dart`): chance chooses kit, tempo, rhythms and bass within the limits of the style, the sounds are the same recordings. The number in the name decides everything, the same on phone and website. Measured with 360 numbers: peaks from 0.83 to 0.94, loudness within 4 dB.
 - At the end a compressor holds everything together (`Glue` in `player.dart`).
 
 ### Bass
