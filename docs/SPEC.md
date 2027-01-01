@@ -29,7 +29,7 @@ For guitarists who want to play along with their own songs, and for making beats
 - For recordings of a band: chords and a playable accompaniment, not every single note.
 - No microphone input and no pasted tablature (offered, not chosen).
 - Drums are recordings and played beats. Calculated drums were rejected.
-- Chord previews and steel-string guitar tracks use the same recorded guitar with three picking strengths. The string model covers special articulations and plays while the recordings load.
+- Chord previews and steel-string guitar tracks use the same recorded guitar with three picking strengths. The string model, with a wooden body of its own, covers special articulations and plays while the recordings load.
 - In generated accompaniment, strummed strings ring until played again and picked notes can last two beats. Both stop at a chord change or bar line.
 - Starting playback or seeking clears old reverb. Reverb carries across loop boundaries.
 - Real recordings are no blanket rule for sounds: decide case by case, generating better ones is welcome.

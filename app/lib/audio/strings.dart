@@ -109,6 +109,9 @@ class StringVoice {
   double glideTo = 1;
   double _glide = 1;
 
+  /// Whether it comes from a recording, which already has the wooden body in it.
+  bool get recorded => _recording != null;
+
   bool get done => _release < 0.001 || (_recording?.done ?? false);
   int get age => _age;
   void stop() => frames = math.min(frames, _age);

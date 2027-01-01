@@ -42,7 +42,7 @@ class _Line {
     // Keep the same sound throughout playback, even if the recordings finish loading mid-song.
     guitar = track.program == 25 ? steel : null;
     if (tone.drive) amp = Amp();
-    body = guitar == null && track.program >= 24 && track.program < 27 ? Body() : null;
+    body = track.program >= 24 && track.program < 27 ? Body() : null;
   }
 
   void seek(double second) {
@@ -380,21 +380,22 @@ class SongPlayer extends Player {
     final before = line.volume ?? volume, change = (volume - before) / (to - from);
     line.volume = volume;
     if (line.voices.isEmpty && line.amp == null && line.body == null) return;
-    final bus = Float64List(left.length);
+    final amp = line.amp, body = line.body;
+    // Only calculated strings go through the wooden body, the recordings already have one.
+    final bus = Float64List(left.length), wood = body == null ? bus : Float64List(left.length);
     for (final v in line.voices) {
       final start = math.max(from, v.start);
-      if (start < to) v.render(bus, start, to);
+      if (start < to) v.render(v.recorded ? bus : wood, start, to);
       v.start = math.max(0, v.start - (to == left.length ? left.length : 0));
     }
     line.voices.removeWhere((v) => v.done);
-    final amp = line.amp, body = line.body;
     // The first in the middle, the others beside it.
     final pan = _lines.length < 2 || line.track.isBass ? 0.0 : const [0.0, 0.35, -0.35, 0.55, -0.55, 0.2, -0.2][index % 7];
     final a = 0.62 * (1 - math.max(0, pan)), b = 0.62 * (1 + math.min(0, pan)), room = line.track.isBass ? 0.02 : 0.1;
     for (var i = from; i < to; i++) {
       var v = bus[i];
       if (amp != null) v = amp(v);
-      if (body != null) v = body(v);
+      if (body != null) v += body(wood[i]);
       v *= before + change * (i - from);
       left[i] += v * a;
       right[i] += v * b;

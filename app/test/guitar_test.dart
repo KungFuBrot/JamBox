@@ -74,4 +74,37 @@ void main() {
     }
     expect(speaker.preview.every((v) => v.abs() < 1), isTrue);
   });
+
+  test('notes without a recording keep the wooden body when the recordings are loaded', () {
+    addTearDown(() => library.player.guitar = guitar);
+    Float32List song(SteelGuitar? steel, Way way) {
+      final track = Track(name: '', notes: [TabNote(0, 1, 45, string: 4, fret: way == Way.harmonic ? 12 : 0, velocity: 0.8, ways: {way})]);
+      final out = Float32List(512 * 40), left = Float32List(512), right = Float32List(512);
+      library.player
+        ..guitar = steel
+        ..load(Score(title: '', bars: [const Bar(0, 4)], tracks: [track], time: Timeline.ofTempos([(0, 120)], 4)))
+        ..position.value = 0
+        ..begin();
+      for (var at = 0; at < out.length; at += 512) {
+        library.player.render(left, right, at);
+        out.setAll(at, left);
+      }
+      return out;
+    }
+
+    for (final way in [Way.palmMute, Way.dead, Way.harmonic]) {
+      final sound = song(guitar, way);
+      expect(sound.any((v) => v.abs() > 0.01), isTrue, reason: '$way');
+      expect(sound, song(null, way), reason: '$way');
+    }
+
+    // Too low for the recordings.
+    Float32List preview(SteelGuitar? steel) {
+      library.player.guitar = steel;
+      library.strum([30]);
+      return speaker.preview;
+    }
+
+    expect(preview(guitar), preview(null));
+  });
 }

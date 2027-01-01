@@ -251,11 +251,13 @@ class Library extends ChangeNotifier {
   /// Lets a grip sound, from the lowest to the highest string.
   void strum(List<int?> pitches) {
     const id = 100, seconds = 3;
-    final out = Float64List(soundRate * seconds), guitar = player.guitar, body = guitar == null ? Body() : null;
+    // Only calculated strings go through the wooden body, the recordings already have one.
+    final out = Float64List(soundRate * seconds), wood = Float64List(out.length), body = Body();
     for (final (i, p) in [for (final p in pitches) ?p].indexed) {
-      StringVoice(i, i, Tone.steel, p.toDouble(), 0.8, guitar: guitar, frames: out.length).render(out, i * 900, out.length);
+      final voice = StringVoice(i, i, Tone.steel, p.toDouble(), 0.8, guitar: player.guitar, frames: out.length);
+      voice.render(voice.recorded ? out : wood, i * 900, out.length);
     }
-    stage.speaker.prepare(id, Float32List.fromList([for (final (i, v) in out.indexed) ((body?.call(v) ?? v) * 0.42 * math.min(1, (out.length - i) / 4000)).clamp(-1.0, 1.0)]));
+    stage.speaker.prepare(id, Float32List.fromList([for (final (i, v) in out.indexed) ((v + body(wood[i])) * 0.42 * math.min(1, (out.length - i) / 4000)).clamp(-1.0, 1.0)]));
     stage.speaker.fire(id, 1);
   }
 

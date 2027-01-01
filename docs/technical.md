@@ -52,7 +52,7 @@ Audio is mixed in blocks of 512 frames on the main thread, 0.25 s ahead for beat
 
 ### Guitar
 
-Chord previews and General MIDI program 25 share 16 notes at three strengths, packed like the drums in mono at 22050 Hz. `guitar.dart` shifts the nearest recording to the wanted pitch, including bends, slides and vibrato. The Karplus–Strong model in `strings.dart` plays muted, dead and harmonic notes, pitches outside MIDI 34–88 and songs started before the recordings are ready.
+Chord previews and General MIDI program 25 share 16 notes at three strengths, packed like the drums in mono at 22050 Hz. `guitar.dart` shifts the nearest recording to the wanted pitch, including bends, slides and vibrato. The Karplus–Strong model in `strings.dart` plays muted, dead and harmonic notes, pitches outside MIDI 34–88 and songs started before the recordings are ready. Only these calculated notes go through the `Body` filter, as the recordings already contain the wooden body.
 
 Run `flutter test --platform chrome test/guitar_test.dart` to check tuning, levels and preview in the browser.
 
