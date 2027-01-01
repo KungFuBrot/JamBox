@@ -241,7 +241,7 @@ void main() {
   });
 
   test('the exported beat matches playback, including the moving filter and a restart', () {
-    for (final name in ['Acid', 'Techno']) {
+    for (final name in ['Acid', 'Techno', 'Dark Techno', 'Rave']) {
       final player = BeatPlayer(Stage(SilentSpeaker()))..beat = programmed.firstWhere((b) => b.name == name);
       final export = player.toSound(1);
       for (var run = 0; run < 2; run++) {
@@ -259,7 +259,7 @@ void main() {
   });
 
   test('pads on top of a beat do not overload the loudspeaker', () {
-    for (final ready in [grooves.first, programmed.firstWhere((b) => b.name == 'Acid')]) {
+    for (final ready in [grooves.first, for (final name in ['Acid', 'Dark Techno', 'Industrial']) programmed.firstWhere((b) => b.name == name)]) {
       final player = BeatPlayer(Stage(SilentSpeaker()))..beat = ready.copy(), sound = player.toSound(2);
       final out = [for (var i = 0; i < sound.length; i += 2) sound[i] * Speaker.steadyLevel], perBeat = soundRate * 60 / ready.bpm;
       for (var beat = 0; (beat + 2) * perBeat < out.length; beat++) {
@@ -404,8 +404,8 @@ void main() {
     test('it makes way for the bass drum', () {
       final x = sound(
         (b) => b
-          ..pump = 0.9
-          ..pumpFrames = 12000
+          ..pump.amount = 0.9
+          ..pump.frames = 12000
           ..play(0, 45)
           ..duck(20000),
         kind: BassSound.sub,

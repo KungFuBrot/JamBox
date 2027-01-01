@@ -14,8 +14,9 @@
 
 ## What it does
 
-- **Beats:** five kits with twelve drums each, almost all of them real recordings, and 32 ready-made beats, 23 of them played by real drummers and the rest for techno, acid, house, trap and more. Random techno: every tap rolls a new beat with a bass line. Sixteen steps or triplets, pads to play and record. Beats can be kept as WAV files.
+- **Beats:** seven kits with twelve drums each, almost all of them real recordings, and 36 ready-made beats, 23 of them played by real drummers and the rest for techno, acid, house, trap and more. Random techno: every tap rolls a new beat with a bass line. Sixteen steps or triplets, pads to play and record. Beats can be kept as WAV files.
 - **Bass for techno and more:** a synthesiser with four sounds, notes on a grid, accents, slides, a filter that moves by itself, and pumping along with the bass drum.
+- **Choir:** real singers for chords, short or held: women, men or both, in a hall as large as you like.
 - **Songs from recordings:** MP3, M4A, WAV and more. JamBox finds beat, bars and chords and makes an accompaniment for the guitar. If only one guitar plays, it also writes down the single notes.
 - **Songs from files:** Guitar Pro 3 to 8, MusicXML and MIDI, with all their tracks.
 - **Practising:** 25 to 150 % speed at the same pitch, repeat a part, metronome, count-in, a beat of your own, capo. Your own lyrics scroll along.
@@ -37,7 +38,8 @@ What it is meant to be: [docs/SPEC.md](docs/SPEC.md). How it works, how well it 
 
 ## Sources
 
-- **Drums:** [Virtuosity Drums](https://github.com/sfzinstruments/virtuosity_drums), [Big Rusty Drums](https://github.com/sfzinstruments/karoryfer.big-rusty-drums) and [VCSL](https://github.com/sgossner/VCSL) (CC0), [808](https://archive.org/details/808_variations) by Chris Beckstrom (CC BY 4.0)
+- **Drums:** [Virtuosity Drums](https://github.com/sfzinstruments/virtuosity_drums), [Big Rusty Drums](https://github.com/sfzinstruments/karoryfer.big-rusty-drums) and [VCSL](https://github.com/sgossner/VCSL) (CC0), [808](https://archive.org/details/808_variations) by Chris Beckstrom (CC BY 4.0), samples of [Sonic Pi](https://github.com/sonic-pi-net/sonic-pi/tree/dev/etc/samples) (CC0)
+- **Choir:** [epic-choir](https://github.com/thepok/epic-choir) by thepok, derived from [VocalSet](https://doi.org/10.5281/zenodo.1442513) by Wilkins, Seetharaman, Wahl and Pardo (CC BY 4.0), shortened, looped and resampled
 - **Played beats:** [Groove MIDI Dataset](https://magenta.tensorflow.org/datasets/groove) by Google (CC BY 4.0), adapted
 - **Steel-string guitar:** [Meta Steel Guitar](https://github.com/facebookincubator/Meta-open-sound/tree/main/systems/instruments/meta-steel-guitar) from Meta Open Sound (CC0 1.0), trimmed, tuned and resampled
 - **Single notes:** [Basic Pitch](https://github.com/spotify/basic-pitch) by Spotify (Apache 2.0)

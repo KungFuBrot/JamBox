@@ -11,6 +11,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jambox/analysis/signal.dart';
 import 'package:jambox/audio/beat_player.dart';
+import 'package:jambox/audio/choir.dart';
 import 'package:jambox/audio/drums.dart';
 import 'package:jambox/audio/player.dart';
 import 'package:jambox/audio/speaker.dart';
@@ -19,12 +20,13 @@ import 'package:jambox/music/beat.dart';
 import 'package:jambox/music/techno.dart';
 
 void main() {
-  test('beats as files', () {
+  test('beats as files', () async {
     final folder = Platform.environment['WAV'];
     if (folder == null) return;
     for (final kit in Kit.values) {
       kit.open(File(kit.asset).readAsBytesSync());
     }
+    await ChoirSynth.open(File(ChoirSynth.asset).readAsBytesSync());
     final only = Platform.environment['ONLY']?.split(','), techno = Platform.environment['TECHNO']?.split(',');
     for (final beat in [
       if (techno == null || only != null) ...grooves.where((g) => only == null || only.contains(g.name)),

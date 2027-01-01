@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 
 import '../music/beat.dart';
 import 'bass.dart';
+import 'choir.dart';
 import 'drums.dart';
 import 'player.dart';
 
@@ -22,7 +23,7 @@ class BeatPlayer extends Player {
   /// Where the sound is now: place in the chain, pattern and step. Null while nothing plays.
   final now = ValueNotifier<({int place, int pattern, int step})?>(null);
 
-  final _drums = DrumMixer(), _bass = BassSynth(), _glue = Glue(), _moments = Moments<({int place, int pattern, int step})>();
+  final _drums = DrumMixer(), _bass = BassSynth(), _choir = ChoirSynth(), _glue = Glue(), _moments = Moments<({int place, int pattern, int step})>();
   int _place = 0, _step = 0;
 
   /// The pattern being played, and frames until its next step and since its beginning.
@@ -41,8 +42,10 @@ class BeatPlayer extends Player {
     _until = 0;
     _drums.clear();
     _bass.clear();
-    _bassVolume = null;
-    _slides = false;
+    _choir.clear();
+    _bassVolume.clear();
+    _choirVolume.clear();
+    _slides = _holds = false;
     _quarters = 0;
     _glue.clear();
     _moments.clear();
@@ -66,10 +69,13 @@ class BeatPlayer extends Player {
   /// Whether the last step of the bass slides on into the next one.
   bool _slides = false;
 
+  /// Whether the choir holds its chord into the next step.
+  bool _holds = false;
+
   /// How much has been played since the beginning, for the filter that moves by itself.
   double _quarters = 0;
 
-  double? _bassVolume;
+  final _bassVolume = _Fader(), _choirVolume = _Fader();
 
   double get _perBeat => stage.speaker.rate * 60 / beat.bpm;
 
@@ -87,18 +93,23 @@ class BeatPlayer extends Player {
         final (:velocity, :late) = beat.touchOf(p, drum, _step);
         final when = math.max(0, (_until + late * _perBeat).round());
         _drums.hit(beat.kit, drum, velocity, beat.volumes[drum]!, when);
-        if (drum == Drum.kick) _bass.duck(when);
+        if (drum == Drum.kick) {
+          _bass.duck(when);
+          _choir.duck(when);
+        }
       }
       _moments.add(at + _until.round(), (place: _place, pattern: _current, step: _step));
       final here = beat.positionOf(p, _step);
       _step++;
       final next = _step < p.length ? beat.positionOf(p, _step) : p.bars * 4.0, frames = (next - here) * _perBeat;
       _planBass(p.bass[_step - 1], frames);
+      _planChoir(p.choir[_step - 1], frames);
       _until += frames;
     }
     _until -= n;
     _drums.render(l, r);
     _addBass(l, r);
+    _addChoir(l, r);
     _glue(l, r);
     master(l, r, left, right, 0.9);
     return true;
@@ -118,24 +129,51 @@ class BeatPlayer extends Player {
     _slides = false;
   }
 
+  void _planChoir(ChoirStep step, double frames) {
+    final at = _until.round(), root = beat.choirRoot;
+    if (step.notes != 0) {
+      _choir.play(at, [for (final note in step.chord) (root + note).toDouble()]);
+      _holds = true;
+    } else if (!_holds) {
+      return;
+    }
+    if (step.hold) return;
+    // A step without notes only ends the chord.
+    _choir.release(step.notes == 0 ? at : (_until + frames * 0.85).round());
+    _holds = false;
+  }
+
+  void _addChoir(Float64List left, Float64List right) {
+    final settings = beat.choir, l = Float64List(left.length), r = Float64List(left.length);
+    _choir
+      ..sound = settings.sound
+      ..cutoff = settings.cutoff
+      ..hall = settings.hall
+      ..pump.amount = settings.pump
+      ..pump.frames = 0.62 * _perBeat
+      ..render(l, r);
+    _choirVolume(settings.muted ? 0.0 : settings.volume, [l, r]);
+    for (var i = 0; i < l.length; i++) {
+      left[i] += l[i];
+      right[i] += r[i];
+    }
+  }
+
   void _addBass(Float64List left, Float64List right) {
     final settings = beat.bass, out = Float64List(left.length);
     _bass
       ..sound = settings.sound
       ..cutoff = settings.cutoffAt(_quarters)
       ..resonance = settings.resonance
-      ..pump = settings.pump
-      ..pumpFrames = 0.62 * _perBeat
+      ..pump.amount = settings.pump
+      ..pump.frames = 0.62 * _perBeat
       ..render(out);
     _quarters += left.length / _perBeat;
-    // Reached softly, so that nothing crackles while a finger moves it.
-    final to = settings.muted ? 0.0 : settings.volume, from = _bassVolume ?? to;
+    _bassVolume(settings.muted ? 0.0 : settings.volume, [out]);
     for (var i = 0; i < out.length; i++) {
-      final v = out[i] * (from + (to - from) * i / out.length);
-      left[i] += v;
-      right[i] += v;
+      left[i] += out[i];
+      right[i] += out[i];
     }
-    _bassVolume = to;
   }
 
   void _advance() {
@@ -190,5 +228,21 @@ class BeatPlayer extends Player {
       }
     }
     return out;
+  }
+}
+
+/// A volume, reached softly, so that nothing crackles while a finger moves it.
+class _Fader {
+  double? _now;
+  void clear() => _now = null;
+
+  void call(double to, List<Float64List> channels) {
+    final from = _now ?? to;
+    for (final x in channels) {
+      for (var i = 0; i < x.length; i++) {
+        x[i] *= from + (to - from) * i / x.length;
+      }
+    }
+    _now = to;
   }
 }

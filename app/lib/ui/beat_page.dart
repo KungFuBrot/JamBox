@@ -13,11 +13,12 @@ import '../library.dart';
 import '../music/beat.dart';
 import 'bass_view.dart';
 import 'beat_sheets.dart';
+import 'choir_view.dart';
 import 'look.dart';
 import 'motion.dart';
 import 'texts.dart';
 
-enum _View { steps, bass, pads }
+enum _View { steps, bass, choir, pads }
 
 class BeatPage extends StatefulWidget {
   const BeatPage({super.key, required this.library, required this.lights});
@@ -105,6 +106,8 @@ class _BeatPageState extends State<BeatPage> with AutomaticKeepAliveClientMixin 
                 const SizedBox(height: 8),
                 if (_view == _View.bass)
                   BassGrid(library: _library, pattern: _pattern, half: half)
+                else if (_view == _View.choir)
+                  ChoirGrid(library: _library, pattern: _pattern, half: half)
                 else if (_view == _View.steps) ...[
                   StepGrid(
                     beat: _beat,
@@ -135,7 +138,7 @@ class _BeatPageState extends State<BeatPage> with AutomaticKeepAliveClientMixin 
                 Row(
                   children: [
                     Expanded(
-                      child: Choice<_View>(selected: _view, options: {_View.steps: Texts.of(context)('Schritte', 'Steps'), _View.bass: 'Bass', _View.pads: 'Pads'}, onChanged: (v) => setState(() => _view = v)),
+                      child: Choice<_View>(selected: _view, options: {_View.steps: Texts.of(context)('Schritte', 'Steps'), _View.bass: 'Bass', _View.choir: Texts.of(context)('Chor', 'Choir'), _View.pads: 'Pads'}, onChanged: (v) => setState(() => _view = v)),
                     ),
                     if (_pattern.bars > 1 && _view != _View.pads) ...[
                       const SizedBox(width: 10),
@@ -144,7 +147,7 @@ class _BeatPageState extends State<BeatPage> with AutomaticKeepAliveClientMixin 
                   ],
                 ),
                 const SizedBox(height: 10),
-                _view == _View.bass ? BassKnobs(library: _library) : _kits(context),
+                switch (_view) { _View.bass => BassKnobs(library: _library), _View.choir => ChoirKnobs(library: _library), _ => _kits(context, wide) },
               ],
             );
           },
@@ -336,24 +339,38 @@ class _BeatPageState extends State<BeatPage> with AutomaticKeepAliveClientMixin 
     );
   }
 
-  Widget _kits(BuildContext context) => Row(
-    children: [
-      for (final (i, k) in Kit.values.indexed)
-        Expanded(
-          child: Padding(
-            padding: EdgeInsets.only(left: i == 0 ? 0 : 6),
-            child: Pill(
-              k.name,
-              width: double.infinity,
-              selected: _beat.kit == k,
-              onTap: () {
-                _set(() => _beat.kit = k);
-                _player.playing ? unawaited(_library.loadKit()) : _library.hit(_drum);
-              },
+  /// All in one row, or in two if that would be too narrow.
+  Widget _kits(BuildContext context, bool wide) {
+    final perRow = wide ? Kit.values.length : (Kit.values.length + 1) ~/ 2;
+    return Column(
+      children: [
+        for (var from = 0; from < Kit.values.length; from += perRow)
+          Padding(
+            padding: EdgeInsets.only(top: from == 0 ? 0 : 6),
+            child: Row(
+              children: [
+                for (var i = from; i < from + perRow; i++)
+                  Expanded(
+                    child: Padding(
+                      padding: EdgeInsets.only(left: i == from ? 0 : 6),
+                      child: i < Kit.values.length ? _kit(Kit.values[i]) : const SizedBox(),
+                    ),
+                  ),
+              ],
             ),
           ),
-        ),
-    ],
+      ],
+    );
+  }
+
+  Widget _kit(Kit kit) => Pill(
+    kit.name,
+    width: double.infinity,
+    selected: _beat.kit == kit,
+    onTap: () {
+      _set(() => _beat.kit = kit);
+      _player.playing ? unawaited(_library.loadKit()) : _library.hit(_drum);
+    },
   );
 }
 

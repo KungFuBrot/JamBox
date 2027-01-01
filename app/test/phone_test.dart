@@ -121,6 +121,18 @@ void main() {
     player.stop();
   });
 
+  test('a choir in a hall on top of bass and drums keeps playing over Bluetooth', () async {
+    final phone = _Phone(delay: 250), work = _busy(120), player = _player()
+      ..beat = programmed.firstWhere((b) => b.name == 'Dark Techno').copy()
+      ..wholeChain = true
+      ..play();
+    await _wait(4000);
+    work.cancel();
+    expect(phone.gaps, 0);
+    expect(phone.taken, greaterThan(44100 * 3.5));
+    player.stop();
+  });
+
   test('strumming along with a beat keeps playing over Bluetooth', () async {
     final guitar = await SteelGuitar.load(File(SteelGuitar.asset).readAsBytesSync());
     final bars = [const Bar(0, 4), const Bar(4, 4)];

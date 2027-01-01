@@ -13,6 +13,7 @@
 | `.github/workflows/publish.yml` | tests, builds and publishes the website after every push to `main` |
 | `scripts/export_model.py` | turns Basic Pitch's `nmp.onnx` into `app/assets/notes.bin` |
 | `scripts/make_kits.py` | mixes the drum kits in `app/assets/kits` from the free recordings |
+| `scripts/make_choir.py` | builds `choir.kit` from epic-choir |
 | `scripts/make_guitar.py` | builds `steel.kit` from the Meta Steel Guitar recordings |
 | `scripts/make_grooves.py` | takes the played beats from the Groove MIDI Dataset |
 | `app/tool/render_test.dart` | writes all ready-made beats as WAV files, to listen and measure |
@@ -62,14 +63,19 @@ Until 1.0.0 the drums were calculated. They sounded hollow: between 500 and 4000
 
 - A kit file (`samples.dart`) holds for each drum layers from soft to hard and several takes of the same hit. A soft hit is a recording of a soft hit, and two hits in a row are never the same one.
 - `make_kits.py` mixes close, overhead and room microphones, equalises and compresses. Skins, clicks and claps of the 909 are still calculated, no recording with a clear licence was found; its cymbals are recordings in six bits, as in the original.
+- Techno and Industrial are made of free electronic sounds from Sonic Pi, layered and distorted. The rumble after the bass drum of Techno is part of its recording. Loudness, attack and spectrum were compared with the 808 and 909.
 - `make_grooves.py` looks for two bars that are typical of a performance and fit the grid, for a variation and for a fill. For every hit it keeps strength and timing. Changing a step in the app drops what was played there.
-- Steps set by hand sound a little uneven in the acoustic kits, always in the same way, and exact in the 808 and 909.
+- Steps set by hand sound a little uneven in the acoustic kits, always in the same way, and exact in the electronic ones.
 - Random techno (`techno.dart`): chance chooses kit, tempo, rhythms and bass within the limits of the style, the sounds are the same recordings. The number in the name decides everything, the same on phone and website. Measured with 360 numbers: peaks from 0.83 to 0.94, loudness within 4 dB.
 - At the end a compressor holds everything together (`Glue` in `player.dart`).
 
 ### Bass
 
-`bass.dart` is a synthesiser for one voice after the TB-303: band-limited waves, a filter of four steps with resonance (solved without delay, twice the sample rate), a short envelope and slides. `Pattern.bass` holds a note, accent and slide for each step; `Bass` in `beat.dart` the settings of a beat. A step without a note but with a slide makes the note before longer. Tests check that it is in tune and that no folded overtones appear. When a beat accompanies a song, only its drums play, as the bass would be in the wrong key.
+`bass.dart` is a synthesiser for one voice after the TB-303: band-limited waves, a filter of four steps with resonance (solved without delay, twice the sample rate), a short envelope and slides. `Pattern.bass` holds a note, accent and slide for each step; `Bass` in `beat.dart` the settings of a beat. A step without a note but with a slide makes the note before longer. Tests check that it is in tune and that no folded overtones appear. When a beat accompanies a song, only its drums play, as bass and choir would be in the wrong key.
+
+### Choir
+
+`choir.kit` has the format of the drum kits: six notes, four groups of singers (women "ah", men "ah", women "oo", men "oh"), in stereo at 22050 Hz. `make_choir.py` lets each recording begin where most of the singers are there, evens out its strength and blends its end into an earlier place, so that it can be repeated from `LOOP` on. `choir.dart` shifts the nearest recording by two semitones at most, and adds filter and hall. `Pattern.choir` holds the notes of each step and whether they are held. The lowest note follows the root of the bass, between MIDI 57 and 68.
 
 ## Songs
 

@@ -48,7 +48,9 @@ enum Kit {
   rock('Rock', 'rock', hands: true),
   tr808('808', 'tr808'),
   tr909('909', 'tr909'),
-  lofi('Lo-Fi', 'lofi', hands: true);
+  lofi('Lo-Fi', 'lofi', hands: true),
+  techno('Techno', 'techno'),
+  industrial('Industrial', 'industrial');
 
   const Kit(this.name, this.file, {this.hands = false});
   final String name, file;

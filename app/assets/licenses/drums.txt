@@ -13,6 +13,13 @@ Changed: shortened, equalised and mixed.
 
 The other sounds of the 909 are calculated.
 
+Techno, Industrial:
+Samples of Sonic Pi, https://github.com/sonic-pi-net/sonic-pi/tree/dev/etc/samples
+Most of them come from freesound.org, where each is published as CC0, and the rim shot of Techno was donated by The Black Dog.
+"Versilian Community Sample Library" (hand claps), as above.
+CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/
+Changed: mixed, distorted, equalised and shortened.
+
 Beats
 
 The beats under "Played by drummers" come from the Groove MIDI Dataset by Google LLC,

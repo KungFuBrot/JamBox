@@ -78,8 +78,8 @@ class SettingsPage extends StatelessWidget {
             const SizedBox(height: 6),
             Text(
               t(
-                'Das Schlagzeug ist echt aufgenommen: „Virtuosity Drums“, „Big Rusty Drums“ und „VCSL“ (CC0), 808 von Chris Beckstrom (CC BY 4.0). Die gespielten Beats stammen aus dem „Groove MIDI Dataset“ von Google (CC BY 4.0).',
-                'The drums are real recordings: "Virtuosity Drums", "Big Rusty Drums" and "VCSL" (CC0), 808 by Chris Beckstrom (CC BY 4.0). The played beats come from the "Groove MIDI Dataset" by Google (CC BY 4.0).',
+                'Das Schlagzeug ist echt aufgenommen: „Virtuosity Drums“, „Big Rusty Drums“ und „VCSL“ (CC0), 808 von Chris Beckstrom (CC BY 4.0), Techno und Industrial aus „Sonic Pi“ (CC0). Im Chor singen die Stimmen aus „VocalSet“, zusammengestellt als „epic-choir“ von thepok (CC BY 4.0). Die gespielten Beats stammen aus dem „Groove MIDI Dataset“ von Google (CC BY 4.0).',
+                'The drums are real recordings: "Virtuosity Drums", "Big Rusty Drums" and "VCSL" (CC0), 808 by Chris Beckstrom (CC BY 4.0), Techno and Industrial from "Sonic Pi" (CC0). The choir are the voices of "VocalSet", put together as "epic-choir" by thepok (CC BY 4.0). The played beats come from the "Groove MIDI Dataset" by Google (CC BY 4.0).',
               ),
               style: mutedText,
             ),

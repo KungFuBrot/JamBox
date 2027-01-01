@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jambox/analysis/recording.dart';
 import 'package:jambox/audio/bass.dart';
+import 'package:jambox/audio/choir.dart';
 import 'package:jambox/audio/drums.dart';
 import 'package:jambox/audio/speaker.dart';
 import 'package:jambox/files/device.dart';
@@ -17,6 +18,7 @@ import 'package:jambox/music/beat.dart';
 import 'package:jambox/music/chords.dart';
 import 'package:jambox/ui/bass_view.dart';
 import 'package:jambox/ui/beat_page.dart';
+import 'package:jambox/ui/choir_view.dart';
 import 'package:jambox/ui/look.dart';
 import 'package:jambox/ui/song_page.dart';
 import 'package:jambox/ui/tab_view.dart';
@@ -66,6 +68,7 @@ Future<_App> _start(WidgetTester tester, {Size size = const Size(412, 880), Lang
   final speaker = SilentSpeaker(), own = device ?? MemoryDevice(), library = Library(device: own, speaker: speaker, deviceLang: () => lang);
   await tester.runAsync(library.open);
   await library.openKits((asset) async => File(asset).readAsBytesSync());
+  await tester.runAsync(() => library.openChoir((asset) async => File(asset).readAsBytesSync()));
   addTearDown(library.stage.silence);
   await tester.pumpWidget(RepaintBoundary(key: const ValueKey('all'), child: JamBoxApp(library: library)));
   await tester.pump();
@@ -236,6 +239,51 @@ void main() {
     await tester.drag(find.byType(ListView).first, const Offset(0, -900));
     await _wait(tester);
     await _picture(tester, '2d-bass-knobs');
+  });
+
+  testWidgets('choir: set a chord, hold it, and choose who sings', (tester) async {
+    final app = await _start(tester);
+    await tester.tap(find.text('Chor'));
+    await _wait(tester);
+    final grid = find.byType(ChoirGrid), area = tester.getRect(grid), steps = app.library.beat.patterns[0].choir;
+    // The third step in the rows of the lowest note and of the fifth, and the switch below.
+    final x = area.left + 62 + (area.width - 62) / 16 * 2.5;
+    await tester.tapAt(Offset(x, area.top + 12.5 * 22));
+    await tester.tapAt(Offset(x, area.top + 5.5 * 22));
+    await tester.pump();
+    expect(steps[2].chord, [0, 7]);
+    expect(app.speaker.fired.last, 102);
+    await tester.tapAt(Offset(x, area.top + 13 * 22 + 8 + 14));
+    await tester.tapAt(Offset(x, area.top + 5.5 * 22));
+    await tester.pump();
+    expect(steps[2], const ChoirStep(1, true));
+
+    await tester.dragUntilVisible(find.text('Frauen'), find.byType(ListView).first, const Offset(0, -60));
+    await tester.tap(find.text('Frauen'));
+    await _wait(tester);
+    expect(jsonDecode(utf8.decode(app.device.files['library.json']!))['beat']['choir']['sound'], ChoirSound.women.name);
+
+    app.library.change(() {
+      app.library.beats
+        ..beat = programmed.firstWhere((b) => b.name == 'Rave').copy()
+        ..pattern = 3;
+    });
+    await tester.drag(find.byType(ListView).first, const Offset(0, 900));
+    await _wait(tester);
+    await _picture(tester, '2e-choir');
+    await tester.drag(find.byType(ListView).first, const Offset(0, -900));
+    await _wait(tester);
+    await _picture(tester, '2f-choir-knobs');
+  });
+
+  testWidgets('the new kits can be chosen', (tester) async {
+    final app = await _start(tester);
+    await tester.drag(find.byType(ListView).first, const Offset(0, -900));
+    await _wait(tester);
+    await tester.tap(find.text('Industrial'));
+    await _wait(tester);
+    expect(app.library.beat.kit, Kit.industrial);
+    await _picture(tester, '1c-kits');
   });
 
   testWidgets('techno can be rolled again and again, and kept', (tester) async {
@@ -444,6 +492,9 @@ void main() {
       await tester.tap(find.text('Bass'));
       await _wait(tester);
       await _picture(tester, 'x-$name-bass');
+      await tester.tap(find.text(english ? 'Choir' : 'Chor'));
+      await _wait(tester);
+      await _picture(tester, 'x-$name-choir');
       app.library.change(() => app.library.beats.wholeChain = true);
       await _wait(tester);
       await tester.tap(find.byIcon(Icons.library_music_outlined));
