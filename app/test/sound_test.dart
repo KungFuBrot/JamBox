@@ -19,25 +19,7 @@ import 'package:jambox/music/chords.dart';
 import 'package:jambox/music/score.dart';
 
 import 'kits.dart';
-
-/// The frequency of a steady sound, from the distance after which it repeats.
-double pitchOf(List<double> x, int from, {double low = 60, double high = 1500}) {
-  double alike(int lag) {
-    var dot = 0.0, a = 1e-12, b = 1e-12;
-    for (var i = from; i < from + 4096; i++) {
-      dot += x[i] * x[i + lag];
-      a += x[i] * x[i];
-      b += x[i + lag] * x[i + lag];
-    }
-    return dot / math.sqrt(a * b);
-  }
-
-  final values = {for (var lag = (soundRate / high).floor(); lag <= soundRate / low; lag++) lag: alike(lag)};
-  final top = values.values.reduce(math.max);
-  final lag = values.keys.firstWhere((l) => values[l]! > top * 0.97 && values[l]! >= (values[l + 1] ?? -1));
-  final a = values[lag - 1] ?? 0, b = values[lag]!, c = values[lag + 1] ?? 0;
-  return soundRate / (lag + 0.5 * (a - c) / (a - 2 * b + c));
-}
+import 'pitch.dart';
 
 Score _song() {
   final spans = [
@@ -175,6 +157,16 @@ void main() {
     }
   });
 
+  test('jumping into a rest leaves no reverb from the previous position', () {
+    final speaker = SilentSpeaker(), player = SongPlayer(Stage(speaker))..load(_song());
+    final chord = _run(player, speaker, 0.7).left;
+    expect(chord.any((v) => v.abs() > 0.05), isTrue);
+    // At 120 bpm, the next eighth note after quarter 2.1 is still 200 ms away.
+    player.seek(2.1);
+    final rest = _run(player, speaker, 0.15).left;
+    expect(rest.fold(0.0, (peak, v) => math.max(peak, v.abs())), 0);
+  });
+
   test('counting in delays the song by one bar', () {
     final speaker = SilentSpeaker(), player = SongPlayer(Stage(speaker))
       ..load(_song())
@@ -209,6 +201,24 @@ void main() {
     final middle = (levels.values.toList()..sort())[levels.length ~/ 2];
     for (final MapEntry(:key, :value) in levels.entries) {
       expect(value, closeTo(middle, 6), reason: '$key: $levels');
+    }
+  });
+
+  test('the exported beat matches playback, including the moving filter and a restart', () {
+    for (final name in ['Acid', 'Techno']) {
+      final player = BeatPlayer(Stage(SilentSpeaker()))..beat = programmed.firstWhere((b) => b.name == name);
+      final export = player.toSound(1);
+      for (var run = 0; run < 2; run++) {
+        player.begin();
+        final l = Float32List(Player.block), r = Float32List(Player.block);
+        for (var at = 0; at < export.length ~/ 2; at += Player.block) {
+          player.render(l, r, at);
+          for (var i = 0; i < Player.block && at + i < export.length ~/ 2; i++) {
+            final k = (at + i) * 2;
+            if (l[i] != export[k] || r[i] != export[k + 1]) fail('$name differs at frame ${at + i} on run $run');
+          }
+        }
+      }
     }
   });
 

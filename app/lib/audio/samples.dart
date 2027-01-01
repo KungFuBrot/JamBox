@@ -1,4 +1,4 @@
-/// Reads the drum kits in assets/kits, written by scripts/make_kits.py.
+/// Reads the drum kits and guitar in assets/kits, written by scripts/make_kits.py and scripts/make_guitar.py.
 ///
 /// A kit holds for each drum some layers from soft to hard, and for each layer some takes of the
 /// same hit, so that no two hits in a row are the same. The sound is packed in blocks of 256 samples: each

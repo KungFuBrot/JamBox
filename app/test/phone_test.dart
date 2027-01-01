@@ -2,14 +2,20 @@
 library;
 
 import 'dart:async';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jambox/audio/beat_player.dart';
+import 'package:jambox/audio/guitar.dart';
 import 'package:jambox/audio/player.dart';
+import 'package:jambox/audio/song_player.dart';
 import 'package:jambox/audio/speaker_phone.dart';
+import 'package:jambox/music/accompany.dart';
 import 'package:jambox/music/beat.dart';
+import 'package:jambox/music/chords.dart';
+import 'package:jambox/music/score.dart';
 
 import 'kits.dart';
 
@@ -113,6 +119,24 @@ void main() {
     expect(phone.heard, greaterThan(4410));
     expect(phone.gaps, 0);
     player.stop();
+  });
+
+  test('strumming along with a beat keeps playing over Bluetooth', () async {
+    final guitar = await SteelGuitar.load(File(SteelGuitar.asset).readAsBytesSync());
+    final bars = [const Bar(0, 4), const Bar(4, 4)];
+    final track = accompany([Span(0, 8, Chord.parse('Em')!)], bars, style: Style.strum);
+    final phone = _Phone(delay: 250), player = SongPlayer(Stage(DeviceSpeaker()))
+      ..guitar = guitar
+      ..load(Score(title: '', bars: bars, tracks: [track], time: Timeline.ofTempos([(0, 144)], 8)))
+      ..beat = grooves.first;
+    final work = _busy(120);
+    addTearDown(work.cancel);
+    addTearDown(player.dispose);
+    player.play();
+    await _wait(2000);
+    expect(phone.gaps, 0);
+    expect(phone.heard, greaterThan(44100));
+    expect(player.position.value, greaterThan(2.4));
   });
 
   test('after gaps more is kept ready, until there are none', () async {

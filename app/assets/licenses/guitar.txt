@@ -1,0 +1,7 @@
+Steel-string acoustic guitar
+
+Meta Steel Guitar, Meta Open Sound
+https://github.com/facebookincubator/Meta-open-sound/tree/main/systems/instruments/meta-steel-guitar
+CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/
+
+48 notes and dynamics selected, trimmed, tuned, levelled and resampled to mono.

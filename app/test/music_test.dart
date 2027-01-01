@@ -98,6 +98,25 @@ void main() {
     expect(track.notes.map((n) => n.pitch % 12).toSet(), Chord.parse('F')!.notes.toSet());
   });
 
+  test('strumming keeps the bass ringing through upstrokes and stops each string at the next stroke', () {
+    final notes = accompany([Span(0, 4, Chord.parse('Em')!)], [const Bar(0, 4)], style: Style.strum).notes;
+    List<(double, double)> strokes(int string) => [for (final n in notes) if (n.string == string) (n.at, n.length)];
+    expect(strokes(5), [(0, 1), (1, 2), (3, 1)]);
+    expect(strokes(0), [(0, 1), (1, 0.5), (1.5, 1), (2.5, 0.5), (3, 0.5), (3.5, 0.5)]);
+  });
+
+  test('picked notes can ring for two beats, but neither style crosses a chord change', () {
+    final spans = [Span(0, 2.25, Chord.parse('Em')!), Span(2.25, 4, Chord.parse('D')!)];
+    for (final style in [Style.pick, Style.strum]) {
+      final notes = accompany(spans, [const Bar(0, 4)], style: style).notes;
+      if (style == Style.pick) expect(notes.first.length, 2);
+      for (final note in notes) {
+        expect(note.length, greaterThan(0));
+        expect(note.at + note.length, lessThanOrEqualTo(note.at < 2.25 ? 2.25 : 4.0));
+      }
+    }
+  });
+
   test('the starters are complete and end with their last bar', () {
     for (final s in starters) {
       final score = s.score(german: true);

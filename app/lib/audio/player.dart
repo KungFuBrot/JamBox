@@ -49,7 +49,8 @@ abstract class Player extends ChangeNotifier {
   /// So many seconds are calculated ahead. Longer than the pauses that drawing the screen can cause.
   double get ahead => 0.35;
 
-  static const _block = 512;
+  /// The bass filter follows the beat once per block. Use the same size for playback and export.
+  static const block = 512;
 
   bool get playing => _timer != null;
 
@@ -85,7 +86,7 @@ abstract class Player extends ChangeNotifier {
   void _fill() {
     final speaker = stage.speaker;
     for (var i = 0; i < 40 && playing && speaker.written - speaker.taken < (ahead + speaker.cushion) * speaker.rate; i++) {
-      final left = Float32List(_block), right = Float32List(_block);
+      final left = Float32List(block), right = Float32List(block);
       final more = render(left, right, speaker.written);
       speaker.write(left, right);
       if (!more) _over ??= speaker.written;

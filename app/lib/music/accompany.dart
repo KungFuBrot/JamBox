@@ -64,25 +64,19 @@ Track accompany(List<Span> spans, List<Bar> bars, {required Style style, int cap
           hit(from, to - from, strings, 0.8);
         case Style.strum:
           final top = strings.length > 4 ? strings.sublist(strings.length - 4) : strings;
+          // Downstrokes cover the chord, upstrokes brush the top strings. _noOverlap stops
+          // each string at its next stroke, so the bass can ring through the upstrokes.
+          const strengths = [0.85, 0.0, 0.65, 0.5, 0.0, 0.58, 0.72, 0.5];
           for (var k = 0; k < eighths; k++) {
-            final at = from + k / 2;
-            switch (k % 8) {
-              case 0:
-                hit(at, 1, strings, 0.85);
-              case 2:
-                hit(at, 0.5, strings, 0.65);
-              case 3 || 5 || 7:
-                hit(at, 0.5, top, 0.5);
-              case 6:
-                hit(at, 0.5, strings, 0.65);
-            }
+            final at = from + k / 2, velocity = strengths[k % strengths.length];
+            if (velocity > 0) hit(at, to - at, k.isEven ? strings : top, velocity);
           }
         case Style.pick:
           final n = strings.length, low = strings[0], second = n > 4 ? strings[1] : low;
           final high = strings[n - 1], middle = strings[math.max(0, n - 2)], inner = strings[math.max(0, n - 3)];
           final round = eighths % 8 == 6 ? [low, inner, middle, high, middle, inner] : [low, inner, middle, high, second, inner, middle, inner];
           for (var k = 0; k < eighths; k++) {
-            hit(from + k / 2, math.min(1.5, to - from - k / 2), [round[k % round.length]], k == 0 ? 0.85 : (k.isEven ? 0.65 : 0.55));
+            hit(from + k / 2, math.min(2.0, to - from - k / 2), [round[k % round.length]], k == 0 ? 0.85 : (k.isEven ? 0.65 : 0.55));
           }
       }
       from = to;

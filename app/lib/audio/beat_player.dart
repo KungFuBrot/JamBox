@@ -181,11 +181,10 @@ class BeatPlayer extends Player {
       ..pattern = pattern
       ..wholeChain = wholeChain
       ..begin();
-    const block = 4096;
-    for (var at = 0; at < frames; at += block) {
-      final left = Float32List(block), right = Float32List(block);
+    final left = Float32List(Player.block), right = Float32List(Player.block);
+    for (var at = 0; at < frames; at += Player.block) {
       copy.render(left, right, at);
-      for (var i = 0; i < math.min(block, frames - at); i++) {
+      for (var i = 0; i < math.min(Player.block, frames - at); i++) {
         out[2 * (at + i)] = left[i];
         out[2 * (at + i) + 1] = right[i];
       }
